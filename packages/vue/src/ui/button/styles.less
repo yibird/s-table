@@ -12,8 +12,8 @@
   white-space: nowrap;
   text-align: center;
   cursor: pointer;
-  border: 1px solid var(--s-color-border-control, #d9d9d9);
-  border-radius: var(--s-radius-md, 6px);
+  border: 1px solid var(--s-color-border-control);
+  border-radius: var(--s-radius-md);
   outline: none;
   transition:
     color var(--s-duration-normal) var(--s-ease-in-out),
@@ -24,12 +24,12 @@
   touch-action: manipulation;
   line-height: 1.5715;
   box-sizing: border-box;
-  background-color: var(--s-color-bg-cell, #fff);
-  color: var(--s-color-text, rgba(0, 0, 0, 0.88));
+  background-color: var(--s-color-bg-cell);
+  color: var(--s-color-text);
 
   &:hover {
-    color: var(--s-primary-color, #1677ff);
-    border-color: var(--s-primary-color, #1677ff);
+    color: var(--s-primary-color);
+    border-color: var(--s-primary-color);
   }
 
   &:active {
@@ -50,30 +50,30 @@
 
   // ── 尺寸 ──
   &-small {
-    height: var(--s-control-height-sm, 24px);
+    height: var(--s-control-height-sm);
     padding: 0 7px;
     font-size: 12px;
-    border-radius: var(--s-radius-sm, 4px);
+    border-radius: var(--s-radius-sm);
   }
 
   &-middle {
-    height: var(--s-control-height-md, 32px);
+    height: var(--s-control-height-md);
     padding: 4px 15px;
     font-size: 14px;
   }
 
   &-large {
-    height: var(--s-control-height-lg, 40px);
+    height: var(--s-control-height-lg);
     padding: 6px 19px;
     font-size: 16px;
-    border-radius: var(--s-radius-lg, 8px);
+    border-radius: var(--s-radius-lg);
   }
 
   // ── Primary ──
   &-primary {
-    color: var(--s-color-text-inverse, #fff);
-    background-color: var(--s-primary-color, #1677ff);
-    border-color: var(--s-primary-color, #1677ff);
+    color: var(--s-color-text-inverse);
+    background-color: var(--s-primary-color);
+    border-color: var(--s-primary-color);
 
     &:hover {
       background-color: var(
@@ -84,7 +84,7 @@
         --s-primary-color-hover,
         color-mix(in srgb, var(--s-primary-color, #1677ff) 80%, white)
       );
-      color: var(--s-color-text-inverse, #fff);
+      color: var(--s-color-text-inverse);
     }
 
     &:active {
@@ -96,27 +96,27 @@
         --s-primary-color-active,
         color-mix(in srgb, var(--s-primary-color, #1677ff) 85%, black)
       );
-      color: var(--s-color-text-inverse, #fff);
+      color: var(--s-color-text-inverse);
     }
 
     &.s-btn-danger {
-      background-color: var(--s-color-error, #ff4d4f);
-      border-color: var(--s-color-error, #ff4d4f);
+      background-color: var(--s-color-error);
+      border-color: var(--s-color-error);
 
       &:hover {
-        background-color: var(--s-color-error-hover, #ff7875);
-        border-color: var(--s-color-error-hover, #ff7875);
+        background-color: var(--s-color-error-hover);
+        border-color: var(--s-color-error-hover);
       }
       &:active {
-        background-color: var(--s-color-error-active, #d9363e);
-        border-color: var(--s-color-error-active, #d9363e);
+        background-color: var(--s-color-error-active);
+        border-color: var(--s-color-error-active);
       }
     }
 
     &.s-btn-ghost {
-      color: var(--s-primary-color, #1677ff);
+      color: var(--s-primary-color);
       background-color: transparent;
-      border-color: var(--s-primary-color, #1677ff);
+      border-color: var(--s-primary-color);
 
       &:hover {
         color: var(
@@ -146,8 +146,8 @@
     border-style: dashed;
 
     &:hover {
-      color: var(--s-primary-color, #1677ff);
-      border-color: var(--s-primary-color, #1677ff);
+      color: var(--s-primary-color);
+      border-color: var(--s-primary-color);
     }
   }
 
@@ -157,22 +157,22 @@
     background-color: transparent;
 
     &:hover {
-      background-color: var(--s-color-bg-hover, rgba(0, 0, 0, 0.04));
-      color: var(--s-color-text, rgba(0, 0, 0, 0.88));
+      background-color: var(--s-color-bg-hover);
+      color: var(--s-color-text);
     }
     &:active {
-      background-color: var(--s-color-bg-active, rgba(0, 0, 0, 0.08));
+      background-color: var(--s-color-bg-active);
     }
 
     &.s-btn-danger {
-      color: var(--s-color-error, #ff4d4f);
+      color: var(--s-color-error);
 
       &:hover {
-        background-color: var(--s-color-error-bg, rgba(255, 77, 79, 0.1));
-        color: var(--s-color-error, #ff4d4f);
+        background-color: var(--s-color-error-bg);
+        color: var(--s-color-error);
       }
       &:active {
-        background-color: color-mix(in srgb, var(--s-color-error, #ff4d4f) 20%, transparent);
+        background-color: color-mix(in srgb, var(--s-color-error) 20%, transparent);
       }
     }
   }
@@ -181,7 +181,7 @@
   &-link {
     border-color: transparent;
     background-color: transparent;
-    color: var(--s-primary-color, #1677ff);
+    color: var(--s-primary-color);
 
     &:hover {
       color: var(
@@ -197,29 +197,29 @@
     }
 
     &.s-btn-danger {
-      color: var(--s-color-error, #ff4d4f);
+      color: var(--s-color-error);
 
       &:hover {
-        color: var(--s-color-error-hover, #ff7875);
+        color: var(--s-color-error-hover);
       }
       &:active {
-        color: var(--s-color-error-active, #d9363e);
+        color: var(--s-color-error-active);
       }
     }
   }
 
   // ── Default + danger ──
   &-default.s-btn-danger {
-    color: var(--s-color-error, #ff4d4f);
-    border-color: var(--s-color-error, #ff4d4f);
+    color: var(--s-color-error);
+    border-color: var(--s-color-error);
 
     &:hover {
-      color: var(--s-color-error-hover, #ff7875);
-      border-color: var(--s-color-error-hover, #ff7875);
+      color: var(--s-color-error-hover);
+      border-color: var(--s-color-error-hover);
     }
     &:active {
-      color: var(--s-color-error-active, #d9363e);
-      border-color: var(--s-color-error-active, #d9363e);
+      color: var(--s-color-error-active);
+      border-color: var(--s-color-error-active);
     }
   }
 
@@ -232,16 +232,16 @@
   &-disabled,
   &[disabled] {
     cursor: not-allowed;
-    color: var(--s-color-text-quaternary, rgba(0, 0, 0, 0.25));
-    background-color: var(--s-color-bg-disabled, #f5f5f5);
-    border-color: var(--s-color-border-control, #d9d9d9);
+    color: var(--s-color-text-quaternary);
+    background-color: var(--s-color-bg-disabled);
+    border-color: var(--s-color-border-control);
     pointer-events: none;
 
     &:hover,
     &:active {
-      color: var(--s-color-text-quaternary, rgba(0, 0, 0, 0.25));
-      background-color: var(--s-color-bg-disabled, #f5f5f5);
-      border-color: var(--s-color-border-control, #d9d9d9);
+      color: var(--s-color-text-quaternary);
+      background-color: var(--s-color-bg-disabled);
+      border-color: var(--s-color-border-control);
     }
   }
 

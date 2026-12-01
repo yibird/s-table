@@ -6,6 +6,7 @@
       's-table-cell',
       fixedClassName,
       {
+        's-table-cell-last': isLastColumn,
         's-table-header-cell-drag-source':
           dragColumnFromIndex != null &&
           dragColumnFromIndex >= 0 &&
@@ -149,12 +150,15 @@ const props = withDefaults(
     showResizer?: boolean;
     /** 该列在用户列中的索引（-1 表示注入列）。 */
     userColumnIndex?: number;
+    /** 是否为可见叶子列中的最后一列（横向虚拟滚动时 :last-child 不可靠）。 */
+    isLastColumn?: boolean;
   }>(),
   {
     colSpan: 1,
     rowSpan: 1,
     showResizer: false,
     userColumnIndex: -1,
+    isLastColumn: false,
   }
 );
 defineSlots<Pick<STableSlots<TData>, 'filterPanel'>>();

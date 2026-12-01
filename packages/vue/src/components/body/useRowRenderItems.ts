@@ -28,6 +28,8 @@ export type RenderItem<TData extends RowData> = {
   rangeMemoKey: string;
   /** 只有当前编辑行持有编辑快照，其他行保持 null。 */
   editMemoKey: STableEditingState | null;
+  /** 基础 class（.s-table-row）、行状态与用户 rowClassName 的合成结果。 */
+  rowClasses: string;
   rowClass?: string;
   rowStyle?: CSSProperties;
   /** customRow 拆分后的 class / style / 其余属性。 */
@@ -49,12 +51,16 @@ export type RowRenderItemsProps<TData extends RowData> = {
   rowStyle?: CSSProperties | ((record: TData, rowIndex: number) => CSSProperties | undefined);
   customRow?: (record: TData, rowIndex: number) => Record<string, unknown> | undefined;
   isRowSelected?: (row: Row<TableFeatures, TData>) => boolean;
+  rowDragTrigger?: 'handle' | 'row';
+  canRowDrag?: (rowIndex: number) => boolean;
 };
 
 type UseRowRenderItemsOptions<TData extends RowData> = {
   props: RowRenderItemsProps<TData>;
   getDragRowFromIndex: () => number;
   getDragRowOverIndex: () => number;
+  /** 当前投放位置（before / after / inside），仅拖拽目标行消费。 */
+  getDropPosition: () => 'before' | 'after' | 'inside';
   /** 多选拖拽时的整块行 id；为空集合时回退到单项索引判断。 */
   getDragSourceRowIds?: () => ReadonlySet<string> | undefined;
   getPinnedStyle: (
@@ -71,6 +77,7 @@ export const useRowRenderItems = <TData extends RowData>({
   props,
   getDragRowFromIndex,
   getDragRowOverIndex,
+  getDropPosition,
   getDragSourceRowIds,
   getPinnedStyle,
   getRowRangeMemoKey,
@@ -110,6 +117,34 @@ export const useRowRenderItems = <TData extends RowData>({
   const resolveRowStyle = (record: TData, index: number) =>
     typeof props.rowStyle === 'function' ? props.rowStyle(record, index) : props.rowStyle;
 
+  /**
+   * 行 class 在渲染项构建时一次合成，模板不再逐行求值布尔对象。
+   * 拖拽落点只在目标行读取位置状态，其余行保持稳定字符串。
+   */
+  const buildRowClasses = (
+    flags: number,
+    index: number,
+    rowClass: string | undefined,
+    pinnedPosition: RenderItem<TData>['pinnedPosition']
+  ): string => {
+    const classes = ['s-table-row'];
+    if (rowClass) classes.push(rowClass);
+    if (flags & ROW_FLAG_SELECTED) classes.push('s-table-row-selected');
+    if (flags & ROW_FLAG_EXPANDED) classes.push('s-table-row-expanded');
+    if (flags & ROW_FLAG_GROUPED) classes.push('s-table-row-grouped');
+    if (pinnedPosition) {
+      classes.push('s-table-row-pinned', `s-table-row-pinned-${pinnedPosition}`);
+    }
+    if (flags & ROW_FLAG_DRAG_SOURCE) classes.push('s-table-row-drag-source');
+    if (flags & ROW_FLAG_DRAG_TARGET) {
+      classes.push('s-table-row-drag-over', `s-table-row-drag-over-${getDropPosition()}`);
+    }
+    if (props.rowDragTrigger === 'row' && props.canRowDrag?.(index) === false) {
+      classes.push('s-table-row-drag-disabled');
+    }
+    return classes.join(' ');
+  };
+
   /** 构建行的渲染项。 */
   const createRenderItem = (
     row: Row<TableFeatures, TData>,
@@ -123,6 +158,8 @@ export const useRowRenderItems = <TData extends RowData>({
     sectionIndex: number
   ): RenderItem<TData> => {
     const publicRowKey = decodeRowKey(row.id);
+    const flags = getRowStateFlags(row, index);
+    const rowClass = resolveRowClass(row.original, index);
     return {
       key,
       row,
@@ -131,10 +168,11 @@ export const useRowRenderItems = <TData extends RowData>({
       expandedRef,
       dataIndex,
       publicRowKey,
-      flags: getRowStateFlags(row, index),
+      flags,
       rangeMemoKey: getRowRangeMemoKey(index, row.id),
       editMemoKey: getRowEditingMemoKey(publicRowKey),
-      rowClass: resolveRowClass(row.original, index),
+      rowClasses: buildRowClasses(flags, index, rowClass, pinnedPosition),
+      rowClass,
       rowStyle: resolveRowStyle(row.original, index),
       rowAttrs: splitTableAttrs(props.customRow?.(row.original, index)),
       pinnedPosition,

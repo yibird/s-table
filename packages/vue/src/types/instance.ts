@@ -13,6 +13,7 @@ import type {
   STableCellRange,
   STableCopyOptions,
   STableEditingState,
+  STableFilterValue,
   STableSortItem,
 } from './features';
 
@@ -51,24 +52,28 @@ export interface STableInstance<TData extends RowData = RowData> {
   // ============ 排序/过滤/搜索 ============
   /** 清除指定列的排序；不传 columnId 时清除全部排序。 */
   clearSort(columnId?: string): void;
-  /** 清除全部排序列。 */
-  clearSortAll(): void;
   /** 重置排序为 `defaultSorting` / 列 `defaultSortOrder`。 */
   resetSort(): void;
   /** 获取完整有序排序状态。 */
   getSorting(): STableSortItem[];
   /** 设置完整有序排序状态。 */
   setSorting(sorting: STableSortItem[]): void;
+  /** 按列切换排序方向；`multi` 为 true 时追加多列排序。 */
+  toggleSort(columnId: string, multi?: boolean): void;
+  /** 设置指定列的过滤值（同步触发 `filterChange`）。 */
+  setFilter(columnId: string, values: STableFilterValue[]): void;
+  /** 设置指定列的搜索词（同步触发 `filterChange`）。 */
+  setSearch(columnId: string, value: string): void;
+  /** 获取当前过滤条件快照（列为空时不包含该键）。 */
+  getFilters(): Record<string, STableFilterValue[]>;
+  /** 获取当前搜索词快照（空搜索词不包含该键）。 */
+  getSearch(): Record<string, string>;
   /** 清除指定列的筛选；不传 columnId 时清除全部非受控列筛选。 */
   clearFilter(columnId?: string): void;
-  /** 清除全部非受控列的筛选。 */
-  clearFilterAll(): void;
   /** 重置筛选为各列 `defaultFilteredValues`。 */
   resetFilter(): void;
   /** 清除指定列的搜索词；不传 columnId 时清除全部搜索。 */
   clearSearch(columnId?: string): void;
-  /** 清除全部列的搜索词。 */
-  clearSearchAll(): void;
   /** 重置搜索（搜索没有默认值，等同于清空全部搜索）。 */
   resetSearch(): void;
 
@@ -87,6 +92,22 @@ export interface STableInstance<TData extends RowData = RowData> {
   getAllData(): TData[];
   /** 获取当前页数据快照（手动分页时返回 dataSource）。 */
   getCurrentPageData(): TData[];
+  /** 按公开行键查找原始记录；不存在时返回 undefined。 */
+  getRowByKey(rowKey: STableRowKey): TData | undefined;
+
+  // ============ 分页方法 ============
+  /** 获取当前分页快照；未启用分页时返回禁用态默认值。 */
+  getPagination(): {
+    current: number;
+    pageSize: number;
+    total: number;
+    pageCount: number;
+    enabled: boolean;
+  };
+  /** 跳转到指定页码（越界时收敛到有效范围）。 */
+  goToPage(page: number): void;
+  /** 修改每页条数并自动修正越界页码。 */
+  setPageSize(pageSize: number): void;
 
   // ============ 导出方法 ============
   /** 导出 CSV 文本；`download: true` 时同时触发下载。 */
@@ -214,4 +235,14 @@ export interface STableInstance<TData extends RowData = RowData> {
    * @desc 按叶子列索引移动列；越界索引不做任何操作。
    */
   moveColumnByIndex(fromIndex: number, toIndex: number): void;
+
+  // ============ 列宽方法 ============
+  /** 获取用户调整过的列宽快照（仅包含存在于 sizing 状态中的列）。 */
+  getColumnSizing(): Record<string, number>;
+  /** 获取指定列的当前宽度（含显式宽度与默认宽度）；列不存在时返回 undefined。 */
+  getColumnWidth(columnId: string): number | undefined;
+  /** 设置指定列宽度；宽度会收敛到列定义的 minSize / maxSize。 */
+  setColumnSizing(columnId: string, width: number): boolean;
+  /** 清除用户调整过的列宽，恢复列定义的 width / 默认值。 */
+  resetColumnSizing(): void;
 }

@@ -9,7 +9,11 @@
       rangeClasses,
       bodyCellClass,
       customAttrs?.class,
-      { 's-table-cell-ellipsis': ellipsis, 's-table-cell-auto-height': autoHeight },
+      {
+        's-table-cell-ellipsis': ellipsis,
+        's-table-cell-auto-height': autoHeight,
+        's-table-cell-last': isLastColumn,
+      },
     ]"
     :style="[fixedStyle, alignStyle, treeIndentStyle, bodyCellStyle, customAttrs?.style]"
     :data-row-index="rowIndex"
@@ -77,6 +81,8 @@ const props = defineProps<{
   colIndex: number;
   /** 固定列 class（父层预计算）。 */
   fixedClassName?: string;
+  /** 是否为可见叶子列中的最后一列（横向虚拟化时用于隐藏边缘内部边框）。 */
+  isLastColumn?: boolean;
   /** 固定列 style（父层预计算）。 */
   fixedStyle?: CSSProperties;
   /** 列对齐（父层预计算，避免每格再查 column.align）。 */

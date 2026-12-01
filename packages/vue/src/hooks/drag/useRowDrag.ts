@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, shallowRef, type Ref } from 'vue';
 import { useDrag } from './useDrag';
+import { useDragDropIndicator } from './useDragDropIndicator';
 import type { ColumnDef, Row, RowData, TableFeatures } from '@tanstack/vue-table';
 import { decodeRowKey, isInternalColumn } from '../../utils';
 import { setNativeDragPreview } from '../../utils/dragGhost';
@@ -190,15 +191,14 @@ export const useRowDrag = <TData extends RowData>({
   });
 
   let clearDragPreview: (() => void) | undefined;
-  let dropIndicator: HTMLElement | null = null;
-
-  const clearDropIndicator = () => {
-    dropIndicator?.remove();
-    dropIndicator = null;
-  };
   onBeforeUnmount(() => {
     clearDragPreview?.();
-    clearDropIndicator();
+  });
+
+  // 指示线绘制与 rAF / 布局缓存见 useDragDropIndicator。
+  const { show: showDropIndicator, clear: clearDropIndicator } = useDragDropIndicator({
+    className: 's-table-row-drop-indicator',
+    containerSelector: '.s-table-container',
   });
 
   let cachedDragOverElement: Element | null = null;
@@ -209,38 +209,6 @@ export const useRowDrag = <TData extends RowData>({
     cachedDragOverElement = null;
     cachedDragOverRect = null;
     cachedDragOverFrame = -1;
-  };
-
-  /**
-   * 指示线作为滚动容器上的独立浮层绘制：
-   * 不修改单元格 position / border，避免影响固定列 sticky 与单元格边框绘制。
-   */
-  const positionDropIndicator = (rowElement: HTMLElement, rect: DOMRect) => {
-    const container = rowElement.closest<HTMLElement>('.s-table-container');
-    const table = rowElement.closest<HTMLTableElement>('table');
-    if (!container || !table) {
-      clearDropIndicator();
-      return;
-    }
-    if (!dropIndicator) {
-      dropIndicator = container.ownerDocument.createElement('div');
-      dropIndicator.className = 's-table-row-drop-indicator';
-      dropIndicator.setAttribute('aria-hidden', 'true');
-    }
-    if (dropIndicator.parentElement !== container) container.appendChild(dropIndicator);
-
-    const containerRect = container.getBoundingClientRect();
-    const tableRect = table.getBoundingClientRect();
-    const boundary =
-      rect.top -
-      containerRect.top +
-      container.scrollTop +
-      (rect.height || 0) * (currentDropPosition.value === 'after' ? 1 : 0);
-    dropIndicator.style.width = `${tableRect.width}px`;
-    dropIndicator.style.transform = `translate3d(${
-      tableRect.left - containerRect.left + container.scrollLeft
-    }px, ${boundary - 1.5}px, 0)`;
-    dropIndicator.style.display = currentDropPosition.value === 'inside' ? 'none' : '';
   };
 
   /** 渲染与拖拽开始共用的行权限判定；供整行拖拽展示禁用态。 */
@@ -321,7 +289,7 @@ export const useRowDrag = <TData extends RowData>({
           : ratio < 0.5
             ? 'before'
             : 'after';
-      positionDropIndicator(rowElement, rect);
+      showDropIndicator(rowElement, rect, currentDropPosition.value);
     } else {
       clearDropIndicator();
     }

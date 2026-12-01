@@ -6,6 +6,14 @@ import type { STableColumnAlign } from './config';
 
 export type STableDropPosition = 'before' | 'after' | 'inside';
 
+/** 拖拽排序动画配置：`true` 使用默认时长与缓动。 */
+export interface STableDragAnimation {
+  /** 动画时长（毫秒）。 */
+  duration?: number;
+  /** CSS 时间函数，例如 `ease`、`cubic-bezier(...)`。 */
+  easing?: string;
+}
+
 /** 行拖拽开关：布尔值、按行判定函数或完整配置。 */
 export type STableRowDrag<TData extends RowData = RowData> =
   | boolean
@@ -21,8 +29,8 @@ export interface STableRowDragConfig<TData extends RowData = RowData> {
   trigger?: 'handle' | 'row';
   /** 自定义拖拽预览；返回 VNode 或已有 HTMLElement。 */
   ghost?: (context: STableRowDragStartContext<TData>) => VNodeChild | HTMLElement | null;
-  /** 是否启用行位置变化的 FLIP 动画。 */
-  animation?: boolean;
+  /** 行顺序变化动画；传对象可自定义时长与缓动。 */
+  animation?: boolean | STableDragAnimation;
   /** 拖动已选中行时，将所有选中行作为一个有序块移动。 */
   multiple?: boolean;
   /** 是否允许树节点投放到另一个节点内部。 */
@@ -51,8 +59,8 @@ export interface STableRowDragStartContext<TData extends RowData = RowData> {
 
 /** 高级列拖拽配置。 */
 export interface STableColumnDragConfig<TData extends RowData = RowData> {
-  /** 是否启用列位置变化的 FLIP 动画。 */
-  animation?: boolean;
+  /** 列顺序变化动画；传对象可自定义时长与缓动。 */
+  animation?: boolean | STableDragAnimation;
   /** 自定义列拖拽预览；返回 VNode 或已有 HTMLElement。 */
   ghost?: (context: STableColumnDragStartContext<TData>) => VNodeChild | HTMLElement | null;
   /**

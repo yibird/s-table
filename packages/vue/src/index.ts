@@ -59,6 +59,7 @@ export type {
   STableRowDrag,
   STableRowDragConfig,
   STableRowDragStartContext,
+  STableDragAnimation,
   STableColumnDragConfig,
   STableColumnDragStartContext,
   STableCellTooltipContext,

@@ -17,7 +17,6 @@ export const THEME_VARIABLES = [
   '--s-color-bg-footer',
   '--s-color-bg-summary',
   '--s-color-bg-drag-source',
-  '--s-color-bg-column-drag-source',
   '--s-color-bg-cell-range',
   '--s-color-bg-cell-range-active',
   '--s-color-border-cell-range',

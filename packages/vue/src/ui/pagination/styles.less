@@ -3,10 +3,14 @@
 // Pagination 样式
 .s-pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  // 容器宽度受限（如表格内 620px）时允许分页项换行，而不是被 overflow 裁切。
+  min-width: 0;
+  max-width: 100%;
   gap: 8px;
   font-size: 14px;
-  color: var(--s-color-text, rgba(0, 0, 0, 0.88));
+  color: var(--s-color-text);
   list-style: none;
 
   // ── 简洁模式 ──
@@ -17,22 +21,22 @@
     min-width: 48px;
     justify-content: center;
     font-variant-numeric: tabular-nums;
-    color: var(--s-color-text, rgba(0, 0, 0, 0.88));
+    color: var(--s-color-text);
   }
 
   &-simple-separator {
-    color: var(--s-color-text-tertiary, rgba(0, 0, 0, 0.45));
+    color: var(--s-color-text-tertiary);
   }
 
   // ── 禁用 ──
   &-disabled {
     .s-pagination-item {
       cursor: not-allowed;
-      color: var(--s-color-text-quaternary, rgba(0, 0, 0, 0.25));
+      color: var(--s-color-text-quaternary);
 
       &:hover {
-        color: var(--s-color-text-quaternary, rgba(0, 0, 0, 0.25));
-        border-color: var(--s-color-border-control, #d9d9d9);
+        color: var(--s-color-text-quaternary);
+        border-color: var(--s-color-border-control);
       }
     }
   }
@@ -42,14 +46,14 @@
     font-size: 12px;
 
     .s-pagination-item {
-      min-width: var(--s-control-height-sm, 24px);
-      height: var(--s-control-height-sm, 24px);
+      min-width: var(--s-control-height-sm);
+      height: var(--s-control-height-sm);
       line-height: 22px;
       font-size: 12px;
     }
 
     .s-pagination-quick-jumper-input {
-      height: var(--s-control-height-sm, 24px);
+      height: var(--s-control-height-sm);
     }
 
     .s-pagination-prev,
@@ -79,14 +83,14 @@
     font-size: 16px;
 
     .s-pagination-item {
-      min-width: var(--s-control-height-lg, 40px);
-      height: var(--s-control-height-lg, 40px);
+      min-width: var(--s-control-height-lg);
+      height: var(--s-control-height-lg);
       line-height: 38px;
       font-size: 16px;
     }
 
     .s-pagination-quick-jumper-input {
-      height: var(--s-control-height-lg, 40px);
+      height: var(--s-control-height-lg);
     }
 
     .s-pagination-prev,
@@ -106,9 +110,9 @@
     min-width: 32px;
     height: 32px;
     padding: 0 6px;
-    border: 1px solid var(--s-color-border-control, #d9d9d9);
-    border-radius: var(--s-radius-md, 6px);
-    background-color: var(--s-color-bg-cell, #fff);
+    border: 1px solid var(--s-color-border-control);
+    border-radius: var(--s-radius-md);
+    background-color: var(--s-color-bg-cell);
     cursor: pointer;
     transition:
       color var(--s-duration-fast) var(--s-ease-out),
@@ -117,11 +121,11 @@
     font-family: inherit;
     outline: none;
     box-sizing: border-box;
-    color: var(--s-color-text, rgba(0, 0, 0, 0.88));
+    color: var(--s-color-text);
 
     &:hover {
-      color: var(--s-primary-color, #1677ff);
-      border-color: var(--s-primary-color, #1677ff);
+      color: var(--s-primary-color);
+      border-color: var(--s-primary-color);
     }
 
     // 键盘焦点指示（WCAG 2.4.7）：统一焦点环 token。
@@ -130,25 +134,25 @@
     }
 
     &-active {
-      color: var(--s-primary-color, #1677ff);
-      border-color: var(--s-primary-color, #1677ff);
+      color: var(--s-primary-color);
+      border-color: var(--s-primary-color);
       font-weight: 600;
 
       &:hover {
-        color: var(--s-primary-color, #1677ff);
-        border-color: var(--s-primary-color, #1677ff);
+        color: var(--s-primary-color);
+        border-color: var(--s-primary-color);
       }
     }
 
     &-disabled {
       cursor: not-allowed;
-      color: var(--s-color-text-quaternary, rgba(0, 0, 0, 0.25));
-      border-color: var(--s-color-border-control, #d9d9d9);
-      background-color: var(--s-color-bg-disabled, #f5f5f5);
+      color: var(--s-color-text-quaternary);
+      border-color: var(--s-color-border-control);
+      background-color: var(--s-color-bg-disabled);
 
       &:hover {
-        color: var(--s-color-text-quaternary, rgba(0, 0, 0, 0.25));
-        border-color: var(--s-color-border-control, #d9d9d9);
+        color: var(--s-color-text-quaternary);
+        border-color: var(--s-color-border-control);
       }
     }
   }
@@ -195,21 +199,24 @@
   }
 
   .s-pagination-jump-icon {
-    color: var(--s-color-text-quaternary, rgba(0, 0, 0, 0.25));
+    color: var(--s-color-text-quaternary);
     letter-spacing: 1px;
     font-size: 12px;
   }
 
   // ── 辅助区域 ──
   .s-pagination-total-text {
-    color: var(--s-color-text, rgba(0, 0, 0, 0.88));
+    color: var(--s-color-text);
     margin-right: 8px;
     white-space: nowrap;
   }
 
   .s-pagination-size-changer {
     display: inline-flex;
+    // 覆盖 Select 的 width:100%，使其在换行布局中按内容宽度占位。
+    width: auto;
     min-width: 104px;
+    flex: 0 0 auto;
     margin-left: 8px;
   }
 
@@ -218,17 +225,17 @@
     align-items: center;
     gap: 8px;
     margin-left: 8px;
-    color: var(--s-color-text, rgba(0, 0, 0, 0.88));
+    color: var(--s-color-text);
     white-space: nowrap;
 
     .s-pagination-quick-jumper-input {
       width: 50px;
-      height: var(--s-control-height-md, 32px);
+      height: var(--s-control-height-md);
       padding: 4px 11px;
-      border: 1px solid var(--s-color-border-control, #d9d9d9);
-      border-radius: var(--s-radius-md, 6px);
-      background-color: var(--s-color-bg-cell, #fff);
-      color: var(--s-color-text, rgba(0, 0, 0, 0.88));
+      border: 1px solid var(--s-color-border-control);
+      border-radius: var(--s-radius-md);
+      background-color: var(--s-color-bg-cell);
+      color: var(--s-color-text);
       outline: none;
       font-size: inherit;
       font-family: inherit;
@@ -240,18 +247,18 @@
 
       &:disabled {
         cursor: not-allowed;
-        background-color: var(--s-color-bg-disabled, #f5f5f5);
-        color: var(--s-color-text-quaternary, rgba(0, 0, 0, 0.25));
+        background-color: var(--s-color-bg-disabled);
+        color: var(--s-color-text-quaternary);
       }
 
       &:hover {
-        border-color: var(--s-primary-color, #1677ff);
+        border-color: var(--s-primary-color);
       }
 
       &:focus {
-        border-color: var(--s-primary-color, #1677ff);
+        border-color: var(--s-primary-color);
         box-shadow: 0 0 0 var(--s-focus-ring-width)
-          color-mix(in srgb, var(--s-primary-color, #1677ff) 12%, transparent);
+          color-mix(in srgb, var(--s-primary-color) 12%, transparent);
       }
     }
   }

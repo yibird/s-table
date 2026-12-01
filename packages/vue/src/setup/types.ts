@@ -72,8 +72,8 @@ export type STableSetupContext<TData extends RowData> = Omit<
   rowDragEnabled: Readonly<Ref<boolean>>;
   /** 行拖拽配置。 */
   rowDragConfig: Readonly<Ref<STableRowDragConfig<TData> | undefined>>;
-  /** 列拖拽动画开关。 */
-  animateColumnDrag: Readonly<Ref<boolean>>;
+  /** 列拖拽动画配置；false 表示不播放。 */
+  animateColumnDrag: Readonly<Ref<import('../utils/dragAnimation').ResolvedDragAnimation>>;
   /** TanStack Table 实例；由 table model 模块在创建后写回。 */
   tableInstance: ShallowRef<Table<TableFeatures, TData> | undefined>;
   /** 惰性读取表格实例，避免 hook 创建顺序依赖。 */

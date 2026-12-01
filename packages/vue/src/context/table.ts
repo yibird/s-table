@@ -39,7 +39,7 @@ export interface TableHeaderContext {
   onColumnDragOver: (columnIndex: number, event: DragEvent) => void;
   onColumnDragEnd: () => void;
   onColumnDrop: () => void | Promise<void>;
-  animateColumnDrag: Readonly<Ref<boolean>>;
+  animateColumnDrag: Readonly<Ref<import('../utils/dragAnimation').ResolvedDragAnimation>>;
   /** 列拖拽开始前的权限判断；返回 false 阻止该列拖拽。 */
   canColumnDrag: (column: STableColumn<any>, columnIndex: number) => boolean;
   /** 受控筛选面板打开列集合；undefined 表示由各面板内部维护。 */

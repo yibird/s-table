@@ -97,6 +97,53 @@ describe('实例 API 集成', () => {
     expect(instance.getTanStackTable()).toBeTruthy();
   });
 
+  it('命令式过滤、搜索、分页、行定位与列宽 API', async () => {
+    const instance = await mount();
+
+    expect(instance.getRowByKey(5)?.id).toBe(5);
+    expect(instance.getRowByKey(999)).toBeUndefined();
+
+    expect(instance.getPagination()).toMatchObject({
+      current: 1,
+      pageSize: 10,
+      total: 30,
+      pageCount: 3,
+      enabled: true,
+    });
+    instance.goToPage(3);
+    await nextTick();
+    expect(instance.getPagination().current).toBe(3);
+    instance.setPageSize(5);
+    await nextTick();
+    expect(instance.getPagination().pageSize).toBe(5);
+    expect(instance.getCurrentPageData()).toHaveLength(5);
+
+    expect(instance.getColumnSizing()).toEqual({});
+    expect(instance.setColumnSizing('name', 200)).toBe(true);
+    await nextTick();
+    expect(instance.getColumnSizing().name).toBe(200);
+    expect(instance.getColumnWidth('name')).toBe(200);
+    expect(instance.setColumnSizing('missing', 100)).toBe(false);
+    instance.resetColumnSizing();
+    await nextTick();
+    expect(instance.getColumnSizing()).toEqual({});
+
+    instance.setFilter('dept', ['tech']);
+    instance.setSearch('name', 'row-1');
+    await nextTick();
+    expect(instance.getFilters()).toEqual({ dept: ['tech'] });
+    expect(instance.getSearch()).toEqual({ name: 'row-1' });
+    instance.clearFilter();
+    instance.clearSearch();
+    await nextTick();
+    expect(instance.getFilters()).toEqual({});
+    expect(instance.getSearch()).toEqual({});
+
+    instance.toggleSort('dept');
+    await nextTick();
+    expect(instance.getSorting()[0]).toMatchObject({ columnId: 'dept', order: 'ascend' });
+  });
+
   it('排序按列清理与全量清理/重置', async () => {
     const instance = await mount();
 
@@ -114,7 +161,7 @@ describe('实例 API 集成', () => {
     instance.clearSort('id');
     expect(instance.getSorting()).toEqual([{ columnId: 'dept', order: 'descend' }]);
 
-    instance.clearSortAll();
+    instance.clearSort();
     expect(instance.getSorting()).toEqual([]);
 
     instance.setSorting([{ columnId: 'dept', order: 'ascend' }]);
@@ -124,11 +171,9 @@ describe('实例 API 集成', () => {
     // 过滤 / 搜索的无参清理、按列清理与重置语义均安全可调用。
     instance.clearFilter();
     instance.clearFilter('dept');
-    instance.clearFilterAll();
     instance.resetFilter();
     instance.clearSearch();
     instance.clearSearch('name');
-    instance.clearSearchAll();
     instance.resetSearch();
   });
 

@@ -10,7 +10,7 @@
 
 ## 列拖拽动画
 
-`columnDrag.animation` 使用 FLIP 动画平滑列位置变化。大量列或复杂单元格下，应实测动画成本。
+`columnDrag.animation` 使用 FLIP 动画平滑列位置变化。传对象可控制时长与缓动，例如 `{ duration: 160, easing: 'ease-out' }`；系统开启“减少动态效果”时会自动跳过 FLIP。动画使用 Web Animations API 在合成层播放，且仅在渲染节点数不超过 100 时启用，避免大表拖拽结束时的布局风暴。
 
 <demo vue="../../demos/s-table/column-drag-animation.vue" />
 
@@ -34,7 +34,7 @@ function handleRowOrderChange(payload: { dataSource: User[]; fromIndex: number; 
 
 ## 行拖拽动画
 
-`rowDrag.animation` 在释放时平滑过渡行位置。虚拟滚动、跨页数据和服务端排序场景下，要先明确“当前可见顺序”是否允许作为业务顺序保存。
+`rowDrag.animation` 在释放时平滑过渡行位置，同样支持 `{ duration, easing }` 配置，并遵循系统“减少动态效果”偏好。拖拽过程中的落点指示线按帧合并样式写入，只绘制在滚动容器的独立浮层上，不会触发单元格重排。虚拟滚动、跨页数据和服务端排序场景下，要先明确“当前可见顺序”是否允许作为业务顺序保存。
 
 <demo vue="../../demos/s-table/row-drag-animation.vue" />
 

@@ -75,29 +75,7 @@
         :data-row-id="item.row.id"
         :data-row-key="item.publicRowKey"
         v-bind="item.rowAttrs?.attrs"
-        :class="[
-          's-table-row',
-          item.rowClass,
-          item.rowAttrs?.class,
-          {
-            's-table-row-selected': item.flags & ROW_FLAG_SELECTED,
-            's-table-row-expanded': item.flags & ROW_FLAG_EXPANDED,
-            's-table-row-grouped': item.flags & ROW_FLAG_GROUPED,
-            's-table-row-pinned': item.pinnedPosition,
-            's-table-row-pinned-top': item.pinnedPosition === 'top',
-            's-table-row-pinned-bottom': item.pinnedPosition === 'bottom',
-            's-table-row-drag-source': item.flags & ROW_FLAG_DRAG_SOURCE,
-            's-table-row-drag-over': item.flags & ROW_FLAG_DRAG_TARGET,
-            's-table-row-drag-over-before':
-              item.flags & ROW_FLAG_DRAG_TARGET && ctx.dragRowDropPosition === 'before',
-            's-table-row-drag-over-after':
-              item.flags & ROW_FLAG_DRAG_TARGET && ctx.dragRowDropPosition === 'after',
-            's-table-row-drag-over-inside':
-              item.flags & ROW_FLAG_DRAG_TARGET && ctx.dragRowDropPosition === 'inside',
-            's-table-row-drag-disabled':
-              rowDragTrigger === 'row' && props.canRowDrag?.(item.index) === false,
-          },
-        ]"
+        :class="[item.rowClasses, item.rowAttrs?.class]"
         :style="[item.rowAttrs?.style, item.rowStyle, item.pinnedStyle]"
       >
         <td
@@ -124,6 +102,7 @@
                 getFixedClassName(entry.column.id),
                 bodyCellClass,
                 getCustomCellAttrs(entry, item.index)?.class,
+                { 's-table-cell-last': entry.column.id === lastVisibleColumnId },
               ]"
               :style="[
                 getFixedStyle(entry.column.id),
@@ -168,6 +147,7 @@
                 {
                   's-table-cell-ellipsis': isEllipsisColumn(entry.column.id),
                   's-table-cell-auto-height': isAutoHeightColumn(entry.column.id),
+                  's-table-cell-last': entry.column.id === lastVisibleColumnId,
                 },
               ]"
               v-bind="getCustomCellAttrs(entry, item.index)?.attrs"
@@ -183,7 +163,6 @@
               :data-row-id="entry.row.id"
               :data-column-id="entry.column.id"
               :tabindex="keyboardNavigation ? -1 : undefined"
-              :title="getCustomCellAttrs(entry, item.index)?.attrs?.title as string | undefined"
             >
               <CachedCellContent :state="getCellRenderState(entry, item)" />
             </td>
@@ -195,6 +174,7 @@
               :row-index="item.index"
               :col-index="getColIndex(entry.column.id)"
               :fixed-class-name="getFixedClassName(entry.column.id)"
+              :is-last-column="entry.column.id === lastVisibleColumnId"
               :fixed-style="getFixedStyle(entry.column.id)"
               :align-style="getAlignStyle(entry.column.id)"
               :tree-indent-style="getTreeIndentStyle(entry, item.row)"
@@ -259,9 +239,8 @@
 <script lang="ts" setup generic="TData extends RowData = RowData">
 import { computed, proxyRefs, toRefs, useTemplateRef, type CSSProperties } from 'vue';
 import Empty from '../empty/index.vue';
-import type { Cell, Row, RowData, TableFeatures } from '@tanstack/vue-table';
-import type { BodyEditingApi, BodyVirtualApi } from '../../types';
-import type { STableEditingState, STableSlots } from '../../types';
+import type { Row, RowData, TableFeatures } from '@tanstack/vue-table';
+import type { BodyEditingApi, BodyVirtualApi, STableSlots } from '../../types';
 import { injectTableBodyContext, injectTablePresentationContext } from '../../context/table';
 import { useLocales } from '../../locales/useLocales';
 import { createFixedColumnStyleAccessors } from '../../utils/columnMetrics';
@@ -270,22 +249,15 @@ import { useBodyTooltip } from './useBodyTooltip';
 import { useFlipDropAnimation } from '../../interaction/useFlipAnimation';
 import BodyCell from './BodyCell.vue';
 import CachedCellContent from './CachedCellContent';
-import { createCellRenderCache } from './cellRenderCache';
 import { useBodyEventDelegation, type BodyEventMap } from './useBodyEventDelegation';
 import { useBodyRowRendering } from './useBodyRowRendering';
+import { useBodyRowDragGesture } from './useBodyRowDragGesture';
+import { useBodyCellRenderState } from './useBodyCellRenderState';
 import { usePinnedRowMeasurements } from './usePinnedRowMeasurements';
 import type { STableRenderedColumn } from '../../types';
 import ExpandIcon from '../icon/ExpandIcon.vue';
 import { createCellRangePresentation } from './useCellRangePresentation';
-import {
-  useRowRenderItems,
-  type RenderItem,
-  ROW_FLAG_SELECTED,
-  ROW_FLAG_EXPANDED,
-  ROW_FLAG_DRAG_SOURCE,
-  ROW_FLAG_DRAG_TARGET,
-  ROW_FLAG_GROUPED,
-} from './useRowRenderItems';
+import { useRowRenderItems, ROW_FLAG_EXPANDED, ROW_FLAG_GROUPED } from './useRowRenderItems';
 import { useBodyColumnFeatures } from './useBodyColumnFeatures';
 import { useEditingFocus } from './useEditingFocus';
 import { Tooltip } from '../../ui/tooltip';
@@ -311,8 +283,8 @@ const props = withDefaults(
     cellRenderToken?: ReadonlyMap<string, readonly unknown[]>;
     /** 数据数组身份变化时失效 Cell context；普通表格状态变化保持稳定。 */
     dataSourceToken?: readonly TData[];
-    /** 是否启用行拖拽排序动画（FLIP）。 */
-    animateRowDrag?: boolean;
+    /** 行拖拽排序动画配置；false 表示关闭，对象可自定义时长与缓动。 */
+    animateRowDrag?: import('../../utils/dragAnimation').ResolvedDragAnimation;
     /** 是否渲染详情兄弟行。 */
     renderExpandedRow?: boolean;
     rowClassName?: string | ((record: TData, rowIndex: number) => string | undefined);
@@ -406,6 +378,7 @@ const { renderItems } = useRowRenderItems<TData>({
   props,
   getDragRowFromIndex: () => ctx.dragRowFromIndex,
   getDragRowOverIndex: () => ctx.dragRowOverIndex,
+  getDropPosition: () => ctx.dragRowDropPosition,
   getDragSourceRowIds: () => ctx.dragRowSourceIds,
   getPinnedStyle,
   getRowRangeMemoKey,
@@ -416,6 +389,9 @@ const { renderItems } = useRowRenderItems<TData>({
 const renderedCenterCount = computed(() =>
   props.virtualApi?.enabled ? props.virtualApi.items.length : props.centerRows.length
 );
+
+/** 可见叶子列的最后一列；横向虚拟化时用于隐藏滚动边缘残留的内部边框。 */
+const lastVisibleColumnId = computed(() => props.visibleColumnIds.at(-1));
 
 const { getFixedClassName, getFixedStyle } = createFixedColumnStyleAccessors(
   tablePresentationContext.fixedColumnStyles,
@@ -433,6 +409,20 @@ const {
 } = useBodyRowRendering<TData>({
   props,
   getColumnById: (columnId) => tableCtx.getColumnById(columnId),
+});
+
+// 整行拖拽手势（起点记录 / 附带 click 抑制）见 useBodyRowDragGesture。
+const {
+  rememberRowDragOrigin,
+  clearRowDragOrigin,
+  consumeRowDragClick,
+  handleBodyDragEnd,
+  handleRowDragStartEvent,
+} = useBodyRowDragGesture({
+  tbodyRef,
+  onRowDragEnd: () => ctx.onRowDragEnd(),
+  trigger: () => props.rowDragTrigger,
+  onRowDragStart: (rowIndex, event) => props.onRowDragStart?.(rowIndex, event),
 });
 
 const {
@@ -487,68 +477,13 @@ const { bodyCellClass, bodyCellStyle, getCustomCellAttrs } = useBodyCellAttrs<TD
 const getEditorType = (columnId: string) => tableCtx.getColumnById(columnId)?.editor ?? 'text';
 const getRawColumn = (columnId: string) => tableCtx.getColumnById(columnId);
 
-/** 整行拖拽：忽略交互控件与自带手柄，避免抢占按钮/输入框手势。 */
-let rowDragOrigin: EventTarget | null = null;
-let suppressRowDragClick = false;
-
-const rememberRowDragOrigin = (event: PointerEvent | MouseEvent) => {
-  rowDragOrigin = event.target;
-  suppressRowDragClick = false;
-};
-
-const clearRowDragOrigin = () => {
-  rowDragOrigin = null;
-};
-
 /**
- * 捕获阶段同时处理两件事：
- * 1. 记录整行拖拽起点（dragstart 时需要知道手势从哪个控件开始）；
- * 2. 交给框选逻辑决定是否启动 cell 框选。
- * 拖拽句柄与可拖拽控件由框选排除规则跳过，避免拖拽手势顺带选中整行单元格。
+ * 捕获阶段同时记录拖拽起点并交给框选逻辑：拖拽句柄与可拖拽控件由框选排除规则
+ * 跳过，避免拖拽手势顺带选中整行单元格。
  */
 const handleBodyMousedownCapture = (event: MouseEvent) => {
   rememberRowDragOrigin(event);
   handleBodyMousedown(event);
-};
-
-// 原生 dragend 后的附带 click 不改选区；下一次按下或键盘激活不受影响。
-function consumeRowDragClick(event: MouseEvent) {
-  const suppress = suppressRowDragClick && event.detail > 0;
-  suppressRowDragClick = false;
-  return suppress;
-}
-
-const handleBodyDragEnd = () => {
-  suppressRowDragClick = true;
-  ctx.onRowDragEnd();
-  clearRowDragOrigin();
-};
-
-/** 整行拖拽：捕获起点而非 dragstart target，确保不抢控件手势并抑制本次拖拽的附带 click。 */
-const handleRowDragStartEvent = (event: DragEvent) => {
-  if (props.rowDragTrigger !== 'row' || event.defaultPrevented) return;
-  const origin = rowDragOrigin;
-  rowDragOrigin = null;
-  const excludedOrigin =
-    origin instanceof Element &&
-    origin.closest('button,input,select,textarea,a,[contenteditable],.s-table-drag-handle');
-  const target = event.target as Element | null;
-  if (
-    excludedOrigin ||
-    target?.closest('button,input,select,textarea,a,[contenteditable],.s-table-drag-handle')
-  ) {
-    event.preventDefault();
-    return;
-  }
-  const rowElement = target?.closest<HTMLElement>('tr.s-table-row');
-  if (!rowElement || rowElement.closest('tbody') !== tbodyRef.value) return;
-  const rowIndex = Number(rowElement.getAttribute('data-row-index'));
-  if (!Number.isInteger(rowIndex)) return;
-  if (props.onRowDragStart?.(rowIndex, event) === false) {
-    event.preventDefault();
-    return;
-  }
-  suppressRowDragClick = true;
 };
 
 const isEllipsisColumn = (columnId: string) => Boolean(getRawColumn(columnId)?.ellipsis);
@@ -560,30 +495,9 @@ const isAutoHeightColumn = (columnId: string) => {
 const { tooltipTarget, tooltipContent, tooltipOpen, handleTooltipOver, handleTooltipOut } =
   useBodyTooltip<TData>({ tbodyRef, props, getColumnById: getRawColumn });
 
-const getCellRenderer = (cell: Cell<TableFeatures, TData>) => {
-  const columnDef = cell.column.columnDef;
-  if (cell.getIsAggregated?.()) return columnDef.aggregatedCell ?? columnDef.cell;
-  if (cell.getIsPlaceholder?.()) return undefined;
-  return columnDef.cell;
-};
-const getCellRenderToken = (columnId: string) => props.cellRenderToken.get(columnId);
-const resolveCellRenderState = createCellRenderCache<TData>({
-  ignoreCellKey: () => props.ignoreCellKey === true,
+const { getCellRenderState, isCellEditing } = useBodyCellRenderState<TData>({
+  getProps: () => props,
 });
-const getCellRenderState = (cell: Cell<TableFeatures, TData>, item: RenderItem<TData>) =>
-  resolveCellRenderState(cell, {
-    render: getCellRenderer(cell),
-    columnToken: getCellRenderToken(cell.column.id),
-    columnSetToken: props.visibleColumnIds,
-    dataSourceToken: props.dataSourceToken,
-    rowIndex: item.index,
-  });
-const isCellEditing = (editing: STableEditingState | null, columnId: string): boolean =>
-  Boolean(
-    editing &&
-    (editing.mode === 'row' || editing.columnId === columnId) &&
-    columnId in editing.values
-  );
 
 useEditingFocus({
   getEditingState: () => props.editingApi?.state ?? null,
@@ -598,8 +512,10 @@ const { handleDrop: handleRowDrop } = useFlipDropAnimation({
   selector: '.s-table-row[data-row-key]',
   axis: 'y',
   getKey: (el) => el.dataset.rowKey,
+  duration: props.animateRowDrag ? props.animateRowDrag.duration : undefined,
+  easing: props.animateRowDrag ? props.animateRowDrag.easing : undefined,
   canAnimate: () =>
-    props.animateRowDrag &&
+    Boolean(props.animateRowDrag) &&
     ctx.dragRowFromIndex >= 0 &&
     ctx.dragRowOverIndex >= 0 &&
     ctx.dragRowFromIndex !== ctx.dragRowOverIndex,

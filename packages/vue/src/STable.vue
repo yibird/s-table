@@ -214,12 +214,6 @@ import {
 } from 'vue';
 import { RenderVNode } from './ui/render-vnode';
 import type { RowData, Table, TableFeatures } from '@tanstack/vue-table';
-import { SizeContextKey } from './context/size';
-import {
-  TableBodyContextKey,
-  TableHeaderContextKey,
-  TablePresentationContextKey,
-} from './context/table';
 import {
   Header,
   Body,
@@ -238,11 +232,13 @@ import {
   useDataState,
   useEvents,
   useTableModel,
+  useTableProvide,
   useView,
   type STableSetupContext,
 } from './setup';
 import { resolveCellRangeSelection } from './utils';
-import type { STableColumn, STableEmits, STableProps, STableSlots } from './types';
+import { resolveDragAnimation } from './utils/dragAnimation';
+import type { STableEmits, STableProps, STableSlots } from './types';
 import { LocaleContextKey, defaultLocale, mergeLocale } from './locales';
 
 const props = withDefaults(defineProps<STableProps<TData>>(), {
@@ -311,11 +307,8 @@ const rowDragConfig = toRef(() => {
   if (typeof value === 'function') return { canDrag: value };
   return typeof value === 'object' ? value : undefined;
 });
-const animateRowDrag = toRef(() => rowDragConfig.value?.animation === true);
-const animateColumnDrag = toRef(() => columnDrag.value?.animation === true);
-/** 列拖拽开始前的权限判断；未配置 `canDrag` 时默认允许。 */
-const canColumnDrag = (column: STableColumn<any>, columnIndex: number) =>
-  columnDrag.value?.canDrag?.({ column, columnId: column.id, index: columnIndex }) !== false;
+const animateRowDrag = toRef(() => resolveDragAnimation(rowDragConfig.value?.animation));
+const animateColumnDrag = toRef(() => resolveDragAnimation(columnDrag.value?.animation));
 const dataSource = computed(() => {
   // deepWatchDataSource 开启时，嵌套字段原地修改通过 revision 使快照失效。
   dataSourceRevision.value.toString();
@@ -467,13 +460,6 @@ const {
   paginationState,
   handlePaginationChange,
   isRowSelected,
-  filterState,
-  searchState,
-  toggleSort,
-  setFilter,
-  clearFilterByColumn,
-  setSearch,
-  clearSearchByColumn,
 } = dataState;
 const {
   isColumnResizing,
@@ -491,23 +477,9 @@ const {
   isColumnDragging,
   isRowDragging,
   cellRenderToken,
-  columnOrder,
-  dragColumnFromIndex,
-  dragColumnOverIndex,
-  handleColumnDragStart,
-  handleColumnDragOver,
-  handleColumnDragEnd,
-  handleColumnOrderDrop,
-  dragRowFromIndex,
-  dragRowOverIndex,
-  dragRowSourceIds,
-  dragRowDropPosition,
   rowDragTrigger,
   canDragRow,
   handleRowDragStart,
-  handleRowDragOver,
-  handleRowDragEnd,
-  handleRowDrop,
 } = columnState;
 const {
   focusFirstBodyCell,
@@ -520,15 +492,7 @@ const {
   hasFixedColumnRightShadow,
   fixedColumnShadowStyles,
 } = view;
-const {
-  handleCellRangeCopy,
-  handleCellRangeCopyShortcut,
-  cellRange,
-  isCellRangeDragging,
-  handleCellMouseDown,
-  handleCellMouseEnter,
-  focusedCell,
-} = cellRangeState;
+const { handleCellRangeCopy, handleCellRangeCopyShortcut } = cellRangeState;
 const {
   contextMenuOpen,
   contextMenuPosX,
@@ -556,65 +520,15 @@ const getVisibleColumnStyle = (columnId: string) => {
   return column?.hasExplicitWidth ? { width: `${column.size}px` } : undefined;
 };
 
-// ── 上下文注入 ──
-provide(SizeContextKey, size);
-
-provide(TablePresentationContextKey, {
-  styles,
-  classes,
-  getColumnById: (columnId: string) => columnState.getColumnById(columnId),
-  fixedColumnStyles: tableModel.fixedColumnStyles,
-  getPopupContainer: resolvePopupContainer,
-  getCustomHeaderCell: (column) => props.customHeaderCell?.(column as STableColumn<TData>),
-  getColumnDragGhost: (column, index) =>
-    columnDrag.value?.ghost?.({
-      column: column as STableColumn<TData>,
-      columnId: column.id,
-      index,
-    }),
-});
-
-provide(TableHeaderContextKey, {
-  filterState,
-  searchState,
-  onToggleSort: toggleSort,
-  onSetFilter: setFilter,
-  onClearFilter: clearFilterByColumn,
-  onSetSearch: setSearch,
-  onClearSearch: clearSearchByColumn,
-  columnOrder,
-  dragColumnFromIndex,
-  dragColumnOverIndex,
-  onColumnDragStart: handleColumnDragStart,
-  onColumnDragOver: handleColumnDragOver,
-  onColumnDragEnd: handleColumnDragEnd,
-  onColumnDrop: handleColumnOrderDrop,
-  animateColumnDrag,
-  canColumnDrag,
-  filterDropdownOpenKeys: toRef(() => props.filterDropdownOpenKeys),
-  onFilterDropdownOpenChange: (columnId, open) => emit('filterDropdownOpenChange', columnId, open),
-});
-
-provide(TableBodyContextKey, {
-  dragRowFromIndex,
-  dragRowOverIndex,
-  dragRowSourceIds,
-  dragRowDropPosition,
-  onRowDragOver: handleRowDragOver,
-  onRowDragEnd: handleRowDragEnd,
-  onRowDrop: handleRowDrop,
-  // 框选
-  cellRange,
-  isCellRangeDragging,
-  onCellRangeMousedown: handleCellMouseDown,
-  onCellRangeMouseenter: handleCellMouseEnter,
-  onCellRangeSelectAll: cellRangeState.selectAllCellRange,
-  onCellRangeMove: cellRangeState.moveCellRange,
-  onCellRangeExtend: cellRangeState.extendCellRange,
-  onCellRangeExtendToEdge: cellRangeState.extendCellRangeToEdge,
-  onCellRangeClear: () => cellRangeState.clearCellRangeAt(),
-  cellRangeEnabled: toRef(() => context.cellRangeSelection.value !== undefined),
-  getFocusedCell: () => focusedCell.value,
+// ── 上下文注入（表头 / 表体 / 呈现层共享契约集中在此）──
+useTableProvide<TData>({
+  context,
+  emit,
+  dataState,
+  columnState,
+  tableModel,
+  cellRangeState,
+  resolvePopupContainer,
 });
 
 provide(LocaleContextKey, {

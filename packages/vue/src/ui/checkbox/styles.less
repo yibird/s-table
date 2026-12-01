@@ -8,10 +8,10 @@
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
-  color: var(--s-color-text, rgba(0, 0, 0, 0.88));
+  color: var(--s-color-text);
   position: relative;
   user-select: none;
-  border-radius: var(--s-radius-md, 6px);
+  border-radius: var(--s-radius-md);
 
   // ── 内部元素（必须在状态修饰符之前，确保 cascade 优先级正确）──
   .s-checkbox {
@@ -39,9 +39,9 @@
     display: block;
     width: 18px;
     height: 18px;
-    border: 1px solid var(--s-color-border-control, #d9d9d9);
-    border-radius: var(--s-radius-sm, 4px);
-    background-color: var(--s-color-bg-cell, #fff);
+    border: 1px solid var(--s-color-border-control);
+    border-radius: var(--s-radius-sm);
+    background-color: var(--s-color-bg-cell);
     position: relative;
     transition:
       border-color var(--s-duration-fast) var(--s-ease-out),
@@ -54,7 +54,7 @@
       left: 50%;
       width: 6px;
       height: 10px;
-      border: 2px solid var(--s-color-text-inverse, #fff);
+      border: 2px solid var(--s-color-text-inverse);
       border-top: 0;
       border-left: 0;
       opacity: 0;
@@ -74,7 +74,7 @@
       left: 50%;
       width: 9px;
       height: 2px;
-      background-color: var(--s-primary-color, #1677ff);
+      background-color: var(--s-primary-color);
       transform: translate(-50%, -50%);
     }
   }
@@ -110,24 +110,24 @@
   // ── 禁用 ──
   &-disabled {
     cursor: not-allowed;
-    color: var(--s-color-text-quaternary, rgba(0, 0, 0, 0.25));
+    color: var(--s-color-text-quaternary);
 
     .s-checkbox-inner {
-      background-color: var(--s-color-bg-disabled, #f5f5f5);
-      border-color: var(--s-color-border-control, #d9d9d9);
+      background-color: var(--s-color-bg-disabled);
+      border-color: var(--s-color-border-control);
     }
 
     &.s-checkbox-wrapper-checked .s-checkbox-inner {
-      background-color: var(--s-color-text-icon, #bfbfbf);
-      border-color: var(--s-color-border-control, #d9d9d9);
+      background-color: var(--s-color-text-icon);
+      border-color: var(--s-color-border-control);
     }
   }
 
   // ── 选中状态 ──
   &-checked {
     .s-checkbox-inner {
-      background-color: var(--s-primary-color, #1677ff);
-      border-color: var(--s-primary-color, #1677ff);
+      background-color: var(--s-primary-color);
+      border-color: var(--s-primary-color);
 
       &::after {
         opacity: 1;
@@ -150,7 +150,7 @@
   // ── 半选状态 ──
   &-indeterminate {
     .s-checkbox-inner {
-      border-color: var(--s-primary-color, #1677ff);
+      border-color: var(--s-primary-color);
 
       &::before {
         display: block;
@@ -161,7 +161,7 @@
   // ── Hover（未选中时）──
   &:not(&-checked):not(&-disabled):hover {
     .s-checkbox-inner {
-      border-color: var(--s-primary-color, #1677ff);
+      border-color: var(--s-primary-color);
     }
   }
 }

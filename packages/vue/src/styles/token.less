@@ -4,7 +4,9 @@
 :root {
   // ==================== 主题色 ====================
   --s-primary-color: #1677ff;
-  // hover / active 不设固定值：由 color-mix 从当前主色派生，保证自定义主色时交互态同步。
+  // hover / active 由 color-mix 从当前主色派生，自定义主色时交互态自动同步。
+  --s-primary-color-hover: color-mix(in srgb, var(--s-primary-color) 82%, white);
+  --s-primary-color-active: color-mix(in srgb, var(--s-primary-color) 88%, black);
   // 错误 / 危险操作
   --s-color-error: #ff4d4f;
   --s-color-error-hover: #ff7875;
@@ -34,13 +36,28 @@
   --s-color-bg-summary: #fafafa;
   /// 拖拽源行背景色
   --s-color-bg-drag-source: #e6f4ff;
-  /// 列拖拽源表头背景色
-  --s-color-bg-column-drag-source: #e6f4ff;
   /// 禁用控件背景色
   --s-color-bg-disabled: #f5f5f5;
   /// 加载遮罩背景色
   --s-color-bg-loading: rgba(255, 255, 255, 0.72);
   --s-loading-track-opacity: 16%;
+  /// 加载动画：轨道与激活圆点均由主色派生
+  --s-color-loading-track: color-mix(
+    in srgb,
+    var(--s-primary-color) var(--s-loading-track-opacity),
+    transparent
+  );
+  --s-color-loading-active: var(--s-primary-color);
+
+  // ==================== 框选 ====================
+  /// 单元格框选填充 / 与选中行交集填充 / 外围边框
+  --s-color-bg-cell-range: color-mix(in srgb, var(--s-primary-color) 8%, var(--s-color-bg-cell));
+  --s-color-bg-cell-range-active: color-mix(
+    in srgb,
+    var(--s-primary-color) 14%,
+    var(--s-color-bg-row-selected)
+  );
+  --s-color-border-cell-range: var(--s-primary-color);
 
   // ==================== 边框色 ====================
   /// 通用分割线 / 边框色
@@ -55,8 +72,8 @@
   --s-color-text-secondary: rgba(0, 0, 0, 0.65);
   /// 辅助文本色（空状态、展开触发器、拖拽句柄等）
   --s-color-text-tertiary: rgba(0, 0, 0, 0.45);
-  /// 占位 / 禁用文本色（0.45 满足 WCAG AA 最低对比度要求）
-  --s-color-text-quaternary: rgba(0, 0, 0, 0.45);
+  /// 占位 / 禁用文本色：与 tertiary 同层级，保留独立名称便于按实例覆盖
+  --s-color-text-quaternary: var(--s-color-text-tertiary);
   /// 图标色（排序图标、过滤 / 搜索触发器默认态）
   --s-color-text-icon: #bfbfbf;
   /// 反色文本（主色 / 错误色实心按钮）
@@ -76,8 +93,8 @@
   --s-color-bg-active: rgba(0, 0, 0, 0.08);
 
   // ==================== 阴影 ====================
-  /// 固定列阴影色（默认由滚动叠层单层绘制，保持柔和）
-  --s-color-shadow-fixed: rgba(0, 0, 0, 0.12);
+  /// 固定列阴影色（滚动叠层单层绘制，保持轻且短，避免抢内容层级）
+  --s-color-shadow-fixed: rgba(0, 0, 0, 0.08);
   /// 下拉面板阴影（单层，轻量浮层）
   --s-shadow-dropdown: 0 6px 16px rgba(0, 0, 0, 0.08);
   /// 右键菜单阴影（两层，需要更强的分离感）
@@ -141,7 +158,6 @@
   --s-color-bg-footer: #1d1d1d;
   --s-color-bg-summary: #1a1a1a;
   --s-color-bg-drag-source: #111a2c;
-  --s-color-bg-column-drag-source: #111a2c;
   --s-color-bg-disabled: rgba(255, 255, 255, 0.08);
   --s-color-bg-loading: rgba(20, 20, 20, 0.7);
   --s-loading-track-opacity: 30%;
@@ -150,13 +166,12 @@
   --s-color-text: rgba(255, 255, 255, 0.85);
   --s-color-text-secondary: rgba(255, 255, 255, 0.65);
   --s-color-text-tertiary: rgba(255, 255, 255, 0.45);
-  --s-color-text-quaternary: rgba(255, 255, 255, 0.45);
   --s-color-text-icon: #6b6b6b;
   --s-color-sort-icon: #8c8c8c;
   --s-color-sort-icon-hover: #d9d9d9;
   --s-color-bg-hover: rgba(255, 255, 255, 0.08);
   --s-color-bg-active: rgba(255, 255, 255, 0.12);
-  --s-color-shadow-fixed: rgba(0, 0, 0, 0.28);
+  --s-color-shadow-fixed: rgba(0, 0, 0, 0.2);
   --s-shadow-dropdown: 0 6px 16px rgba(0, 0, 0, 0.32);
   --s-shadow-menu: 0 3px 6px -4px rgba(0, 0, 0, 0.48), 0 6px 16px rgba(0, 0, 0, 0.32);
   --s-shadow-elevated: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.32);

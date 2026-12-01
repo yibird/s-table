@@ -3,13 +3,14 @@
 .@{prefix}-loading {
   position: absolute;
   inset: 0;
-  z-index: var(--s-z-index-loading, 20);
+  z-index: var(--s-z-index-loading);
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: var(--s-color-bg-loading, rgba(255, 255, 255, 0.72));
+  background-color: var(--s-color-bg-loading);
   pointer-events: auto;
-  animation: s-table-loading-overlay-in var(--s-duration-normal, 0.2s) var(--s-ease-out, ease-out);
+  // 仅入场淡入；卸载保持同步，避免关闭中遮罩仍拦截交互。
+  animation: s-table-loading-overlay-in var(--s-duration-normal) var(--s-ease-out);
 
   &-indicator {
     display: flex;
@@ -31,14 +32,7 @@
   &-dot {
     position: relative;
     border-radius: 50%;
-    background-color: var(
-      --s-color-loading-track,
-      color-mix(
-        in srgb,
-        var(--s-primary-color, #1677ff) var(--s-loading-track-opacity, 16%),
-        transparent
-      )
-    );
+    background-color: var(--s-color-loading-track);
 
     &::after {
       content: '';
@@ -92,12 +86,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .@{prefix}-loading {
+  .@{prefix}-loading-dot::after {
     animation: none;
-
-    &-dot::after {
-      animation: none;
-      opacity: 0.8;
-    }
+    opacity: 0.8;
   }
 }

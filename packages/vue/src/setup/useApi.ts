@@ -1,7 +1,7 @@
 import { nextTick } from 'vue';
 import type { RowData } from '@tanstack/vue-table';
 import { encodeRowKey, resolveRowKey } from '../utils';
-import type { STableInstance, STableRowKey } from '../types';
+import type { STableFilterValue, STableInstance, STableRowKey } from '../types';
 import type { useCellRangeBridge } from './useCellRangeBridge';
 import type { useColumnState } from './useColumnState';
 import type { useDataState } from './useDataState';
@@ -39,6 +39,11 @@ export const useApi = <TData extends RowData>(options: {
     setSorting,
     clearSort,
     resetSort,
+    toggleSort,
+    setFilter,
+    setSearch,
+    filterState,
+    searchState,
     clearFilter,
     resetFilter,
     clearSearch,
@@ -63,7 +68,13 @@ export const useApi = <TData extends RowData>(options: {
     pinRow,
     getPinnedRowKeys,
     tanstackPaginationState,
+    currentPage,
+    currentPageSize,
+    paginationState,
+    tanstackPageCount,
+    paginationEnabled,
     handlePageChange,
+    handlePaginationChange,
   } = dataState;
   const { table, topRows, centerRows, bottomRows } = tableModel;
   const exportApi = useExport({ context, dataState, tableModel });
@@ -105,15 +116,29 @@ export const useApi = <TData extends RowData>(options: {
     selectAll,
     clearSelection,
     clearSort,
-    clearSortAll: () => clearSort(),
     resetSort,
     getSorting: () => sorting.value.map((item) => ({ ...item })),
     setSorting,
+    toggleSort,
+    setFilter,
+    setSearch,
+    getFilters: () => {
+      const snapshot: Record<string, STableFilterValue[]> = {};
+      for (const [columnId, values] of filterState.value) {
+        if (values.length > 0) snapshot[columnId] = [...values];
+      }
+      return snapshot;
+    },
+    getSearch: () => {
+      const snapshot: Record<string, string> = {};
+      for (const [columnId, value] of searchState.value) {
+        if (value) snapshot[columnId] = value;
+      }
+      return snapshot;
+    },
     clearFilter,
-    clearFilterAll: () => clearFilter(),
     resetFilter,
     clearSearch,
-    clearSearchAll: () => clearSearch(),
     resetSearch,
     getEditing: () =>
       editingState.value
@@ -225,6 +250,36 @@ export const useApi = <TData extends RowData>(options: {
     // 数据快照：供自定义导出 / 工作簿工具库直接消费。
     getAllData: () => getExportRows('all'),
     getCurrentPageData: () => getExportRows('currentPage'),
+    getRowByKey: (rowKey: STableRowKey) =>
+      table.getCoreRowModel().rowsById[encodeRowKey(rowKey)]?.original,
+    // 分页：所有修改都走 pagination.onChange 单一入口，受控模式下只通知不回填。
+    getPagination: () => {
+      const total = paginationState.value.total;
+      const pageSize = currentPageSize.value;
+      return {
+        current: currentPage.value,
+        pageSize,
+        total,
+        pageCount:
+          tanstackPageCount.value ?? (total > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 0),
+        enabled: paginationEnabled.value,
+      };
+    },
+    goToPage: (page: number) => handlePageChange(page),
+    setPageSize: (pageSize: number) => handlePaginationChange(currentPage.value, pageSize),
+    // 列宽：直接消费 TanStack columnSizingFeature，受控列宽仍以列定义的 width 为基础。
+    getColumnSizing: () => ({ ...table.atoms?.columnSizing?.get() }),
+    getColumnWidth: (columnId: string) => table.getColumn(columnId)?.getSize(),
+    setColumnSizing: (columnId: string, width: number) => {
+      const column = table.getColumn(columnId);
+      if (!column || !Number.isFinite(width)) return false;
+      const minSize = column.columnDef.minSize ?? 20;
+      const maxSize = column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER;
+      const next = Math.min(maxSize, Math.max(minSize, Math.round(width)));
+      table.setColumnSizing((current) => ({ ...current, [columnId]: next }));
+      return true;
+    },
+    resetColumnSizing: () => table.resetColumnSizing(),
     // 导出
     ...exportApi,
   } satisfies STableInstance<TData>;

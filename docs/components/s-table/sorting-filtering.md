@@ -50,7 +50,7 @@
 
 通过 `STableInstance` 可以按列或整体操作查询状态：
 
-- `clearSort(columnId?)` / `clearFilter(columnId?)` / `clearSearch(columnId?)`：省略 `columnId` 时清空全部；显式全量入口为 `clearSortAll()`、`clearFilterAll()`、`clearSearchAll()`。
+- `clearSort(columnId?)` / `clearFilter(columnId?)` / `clearSearch(columnId?)`：省略 `columnId` 时清空全部。
 - `resetSort()` / `resetFilter()` / `resetSearch()`：恢复默认值（`defaultSorting`、列 `defaultSortOrder`、列 `defaultFilteredValues`）。搜索无默认值，重置等同清空全部搜索。
 
 三种状态相互独立，业务可以按需清理或一次全部恢复。

@@ -161,15 +161,17 @@ function resetQueryState() {
 | `clearSelection`     | 无                           | `void`                        | 清空选择                                         |
 | `toggleRowSelection` | `row, selected?`             | `void`                        | 切换或设置指定行选择状态                         |
 | `clearSort`          | `columnId?`                  | `void`                        | 清空指定列排序；省略时清空全部排序               |
-| `clearSortAll`       | 无                           | `void`                        | 清空全部排序                                     |
 | `resetSort`          | 无                           | `void`                        | 恢复 `defaultSorting` 与列 `defaultSortOrder`    |
 | `getSorting`         | 无                           | `STableSortItem[]`            | 获取多列排序快照                                 |
 | `setSorting`         | `STableSortItem[]`           | `void`                        | 设置完整多列排序                                 |
+| `toggleSort`         | `columnId, multi?`           | `void`                        | 按列切换排序方向；`multi` 追加多列排序           |
+| `setFilter`          | `columnId, values`           | `void`                        | 设置指定列过滤值并派发 `filterChange`            |
+| `setSearch`          | `columnId, value`            | `void`                        | 设置指定列搜索词并派发 `filterChange`            |
+| `getFilters`         | 无                           | `Record<string, values>`      | 获取当前过滤条件快照（空条件不包含键）           |
+| `getSearch`          | 无                           | `Record<string, string>`      | 获取当前搜索词快照（空词不包含键）               |
 | `clearFilter`        | `columnId?`                  | `void`                        | 清空指定列过滤；省略时清空全部非受控过滤         |
-| `clearFilterAll`     | 无                           | `void`                        | 清空全部非受控列过滤                             |
 | `resetFilter`        | 无                           | `void`                        | 恢复各列 `defaultFilteredValues`                 |
 | `clearSearch`        | `columnId?`                  | `void`                        | 清空指定列搜索；省略时清空全部搜索               |
-| `clearSearchAll`     | 无                           | `void`                        | 清空全部列搜索                                   |
 | `resetSearch`        | 无                           | `void`                        | 重置搜索（搜索无默认值，等同清空全部）           |
 | `getEditing`         | 无                           | `STableEditingState \| null`  | 获取当前编辑草稿快照                             |
 | `startCellEdit`      | `rowKey, columnId`           | `boolean`                     | 打开单元格编辑                                   |
@@ -205,12 +207,26 @@ function resetQueryState() {
 | `swapColumns`        | `columnIdA, columnIdB`       | `void`                        | 交换两列                                         |
 | `moveColumn`         | `columnId, targetColumnId`   | `void`                        | 移动列到目标列位置                               |
 | `moveColumnByIndex`  | `fromIndex, toIndex`         | `void`                        | 按叶子列索引移动                                 |
+| `getColumnSizing`    | 无                           | `Record<string, number>`      | 获取用户调整过的列宽快照                         |
+| `getColumnWidth`     | `columnId`                   | `number \| undefined`         | 获取列当前宽度                                   |
+| `setColumnSizing`    | `columnId, width`            | `boolean`                     | 设置列宽（自动收敛到 minSize / maxSize）         |
+| `resetColumnSizing`  | 无                           | `void`                        | 清除用户调整的列宽                               |
 | `getAllData`         | 无                           | `TData[]`                     | 获取过滤排序后、分页前的数据快照                 |
 | `getCurrentPageData` | 无                           | `TData[]`                     | 获取当前页数据快照                               |
+| `getRowByKey`        | `rowKey`                     | `TData \| undefined`          | 按公开行键查找原始记录                           |
+| `getPagination`      | 无                           | `{ current, pageSize, … }`    | 获取分页快照（含 total / pageCount / enabled）   |
+| `goToPage`           | `page`                       | `void`                        | 跳转页码（越界自动收敛）                         |
+| `setPageSize`        | `pageSize`                   | `void`                        | 修改每页条数并修正越界页码                       |
+
+命令式状态方法：
+
+- 过滤 / 搜索：`setFilter` / `setSearch` 写入并派发 `filterChange`；`getFilters` / `getSearch` 返回不含空值的快照。受控列（`filteredValue`）仍以列配置为准。
+- 分页：`getPagination`、`goToPage`、`setPageSize` 与分页器走同一入口；受控分页只通知 `pagination.onChange` / `pageChange`，不会自行回填。
+- 列宽：`setColumnSizing` 会按 `minSize` / `maxSize` 收敛；`resetColumnSizing` 恢复列定义的 `width`。列宽属于 TanStack `columnSizing` 状态，刷新后如需保留请自行持久化 `getColumnSizing()` 的结果。
 
 排序 / 过滤 / 搜索方法分两类：
 
-- `clearXxx(columnId?)`：**清除**当前状态；传入 `columnId` 只清除该列，省略则清除全部。`clearXxxAll()` 是省略参数的显式别名。受控列（`sortOrder` / `filteredValue`）由父层状态决定，清理请求不会改写受控值。
+- `clearXxx(columnId?)`：**清除**当前状态；传入 `columnId` 只清除该列，省略则清除全部。受控列（`sortOrder` / `filteredValue`）由父层状态决定，清理请求不会改写受控值。
 - `resetXxx()`：**重置**为默认状态，即 `defaultSorting`、列 `defaultSortOrder` 与列 `defaultFilteredValues`。搜索没有默认值，`resetSearch()` 等同清空全部搜索。
 
 `rowSelection.strategy = 'intent'` 时请使用 `v-model:selection-intent` / `getSelectionIntent()`。`getSelectedRowKeys()` 在 `mode: 'all'` 时返回空数组，且不会触发 `selectChange` 或 `update:selectedRowKeys`。
