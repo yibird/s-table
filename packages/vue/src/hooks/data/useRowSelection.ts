@@ -17,6 +17,7 @@ import type {
   STableSelectionChangeInfo,
 } from '../../types';
 import {
+  cascadeRowSelection,
   filterExistingRowKeys,
   selectableRows,
   selectRowsByParity,
@@ -344,48 +345,47 @@ export const useRowSelection = <TData extends RowData>({
   /** 树形选择是否严格独立；`checkStrictly: false` 时父子级联。 */
   const isStrictlySelect = () => rowSelection.value?.checkStrictly !== false;
 
-  /** 收集子树中的可选择行（不含根行）。 */
-  const collectSubtreeRows = (row: Row<TableFeatures, TData>): Row<TableFeatures, TData>[] => {
-    const result: Row<TableFeatures, TData>[] = [];
-    const walk = (current: Row<TableFeatures, TData>) => {
-      for (const child of current.subRows ?? []) {
-        if (child.getCanSelect()) result.push(child);
-        walk(child);
-      }
-    };
-    walk(row);
-    return result;
-  };
+  type SelectionRow = Row<TableFeatures, TData>;
+  const wasSelected = (row: SelectionRow) =>
+    intentMode.value
+      ? isIntentRowSelected(getPublicKey(row), row, true)
+      : rowSelectionState.value[row.id] === true;
 
-  /** 一次性设置一组行的选中状态（keys / intent 两种模式）。 */
-  const applyRowsSelected = (rows: readonly Row<TableFeatures, TData>[], selected: boolean) => {
-    if (rows.length === 0) return;
+  /** 所有目标都相对手势开始时的状态计算；受控和非受控均只提交最终结果。 */
+  const applySelectionBatch = (requested: Map<SelectionRow, boolean>) => {
+    const table = getTable();
+    if (!table || !requested.size) return;
+    const rowsById = table.getCoreRowModel().rowsById;
+    const changes =
+      isStrictlySelect() || rowSelection.value?.type === 'radio'
+        ? requested
+        : cascadeRowSelection(
+            requested,
+            (row) => (row.parentId === undefined ? undefined : rowsById[row.parentId]),
+            wasSelected
+          );
+    if (!changes.size) return;
     if (intentMode.value) {
-      updateIntentRows(rows.map(getPublicKey), selected, 'multiple');
+      const byKey = new Map<STableRowKey, boolean>();
+      for (const [row, checked] of changes) byKey.set(getPublicKey(row), checked);
+      commitIntent(
+        updateSelectionIntentRows(
+          selectionIntent.value,
+          byKey.keys(),
+          (key) => byKey.get(key)!,
+          rowSelection.value?.type
+        ),
+        'multiple'
+      );
       return;
     }
-    const table = getTable();
-    if (!table) return;
-    const nextState = Object.assign(
+    const nextState: RowSelectionState = Object.assign(
       Object.create(null),
       rowSelectionState.value
-    ) as RowSelectionState;
-    for (const row of rows) {
-      if (selected) nextState[row.id] = true;
+    );
+    for (const [row, checked] of changes) {
+      if (checked) nextState[row.id] = true;
       else delete nextState[row.id];
-    }
-    // 向上同步祖先：所有可选后代都选中时父行选中，否则清除。
-    const visitedParents = new Set<string>();
-    for (const row of rows) {
-      for (const parent of row.getParentRows()) {
-        if (visitedParents.has(parent.id)) continue;
-        visitedParents.add(parent.id);
-        const descendants = collectSubtreeRows(parent);
-        const allSelected =
-          descendants.length > 0 && descendants.every((child) => nextState[child.id] === true);
-        if (allSelected) nextState[parent.id] = true;
-        else delete nextState[parent.id];
-      }
     }
     runSelectionCommand('multiple', () => table.setRowSelection(nextState));
   };
@@ -394,10 +394,8 @@ export const useRowSelection = <TData extends RowData>({
   const toggleRow = (key: STableRowKey) => {
     const row = getRow(key);
     if (!row?.getCanSelect()) return;
-    if (!isStrictlySelect()) {
-      const descendants = collectSubtreeRows(row);
-      const selected = intentMode.value ? !isIntentRowSelected(key, row) : !row.getIsSelected();
-      applyRowsSelected([row, ...descendants], selected);
+    if (!isStrictlySelect() && rowSelection.value?.type !== 'radio') {
+      applySelectionBatch(new Map([[row, !wasSelected(row)]]));
       return;
     }
     if (intentMode.value) {
@@ -418,50 +416,13 @@ export const useRowSelection = <TData extends RowData>({
     const table = getTable();
     if (!table) return;
 
-    // checkStrictly=false：按行的当前状态级联整棵子树。
-    if (!isStrictlySelect()) {
-      for (const key of keys) {
-        const row = getRow(key);
-        if (!row?.getCanSelect()) continue;
-        const selected = intentMode.value ? !isIntentRowSelected(key, row) : !row.getIsSelected();
-        applyRowsSelected([row, ...collectSubtreeRows(row)], selected);
-      }
-      return;
-    }
-
-    if (intentMode.value) {
-      let nextIntent = selectionIntent.value;
-      let changed = false;
-      for (const key of keys) {
-        const row = getRow(key);
-        if (!row?.getCanSelect()) continue;
-        nextIntent = updateSelectionIntentRows(
-          nextIntent,
-          [key],
-          !isIntentRowSelected(key, row),
-          rowSelection.value.type
-        );
-        changed = true;
-      }
-      if (changed) commitIntent(nextIntent, 'multiple');
-      return;
-    }
-
-    const nextState = Object.assign(
-      Object.create(null),
-      rowSelectionState.value
-    ) as RowSelectionState;
-    let changed = false;
+    const rowsById = table.getCoreRowModel().rowsById;
+    const requested = new Map<SelectionRow, boolean>();
     for (const key of keys) {
-      const row = getRow(key);
-      if (!row?.getCanSelect()) continue;
-      if (nextState[row.id]) delete nextState[row.id];
-      else nextState[row.id] = true;
-      changed = true;
+      const row = rowsById[encodeRowKey(key)];
+      if (row && !requested.has(row) && row.getCanSelect()) requested.set(row, !wasSelected(row));
     }
-    if (changed) {
-      runSelectionCommand('multiple', () => table.setRowSelection(nextState));
-    }
+    applySelectionBatch(requested);
   };
 
   /** 选中指定行。 */
@@ -618,7 +579,7 @@ export const useRowSelection = <TData extends RowData>({
       onCheckboxChange: ({ key, row }, checked, event) => {
         const type = event.shiftKey ? 'multiple' : 'single';
         if (!isStrictlySelect()) {
-          applyRowsSelected([row, ...collectSubtreeRows(row)], checked);
+          applySelectionBatch(new Map([[row, checked]]));
           return;
         }
         if (intentMode.value) {

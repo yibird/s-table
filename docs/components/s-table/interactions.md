@@ -21,7 +21,7 @@ STable 提供面向数据工作台的单元格框选、键盘范围操作与原�
 
 框选的范围、边界和单元格值直接由 TanStack Table 的 `cellSelectionFeature` 提供。选择列可以参与框选并同步行选择；展开列、序号列和拖拽句柄等内部列会关闭 `enableCellSelection`。复制阶段仍统一过滤所有内部列，单区间复制的 `columnIds` 只包含业务列，多区间 API 的元数据差异见下文。
 
-如果同时配置了 checkbox 选择列，每次框选完成会切换范围内行的选中状态：未选中变为选中，已选中变为取消选中。radio 模式只能保留一个值，不参与该联动。
+默认情况下，框选和复制不会改变已勾选的行。需要联动时，配置 `:cell-range-selection="{ toggleRowSelection: true }"`：每次框选完成，范围内可选行的 checkbox 状态会取反。radio 不参与联动。同时传入两个框选属性时，以 `rangeSelection` 为准，显式传 `false` 可关闭框选。
 
 实例方法 `getCellRange()` 返回活动范围快照，`getCellRanges()` 返回全部区间，`clearCellRange()` 清空当前范围：
 

@@ -1012,6 +1012,72 @@ describe('性能热路径回', () => {
     expect(virtualApi!.totalSize.value).toBe(210);
   });
 
+  it('仅绑定触底事件时按需创建默认阈值的观察器，更新监听器不重置已达状态', async () => {
+    let notify!: (reached: boolean) => void;
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const margins: (string | undefined)[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit) {
+          margins.push(options.rootMargin);
+          notify = (isIntersecting) =>
+            callback(
+              [{ isIntersecting } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver
+            );
+        }
+        observe = observe;
+        disconnect = disconnect;
+      }
+    );
+    const first = vi.fn();
+    const replacement = vi.fn();
+    const once = vi.fn();
+    const listener = shallowRef<(() => void) | undefined>();
+    const single = shallowRef<(() => void) | undefined>();
+    const columns: STableColumn<{ id: number }>[] = [{ accessorKey: 'id' }];
+    const dataSource = [{ id: 1 }];
+    const mounted = mountSTable(() => ({
+      columns,
+      dataSource,
+      virtual: true,
+      onScrollToBottom: listener.value,
+      onScrollToBottomOnce: single.value,
+    }));
+    app = mounted.app;
+    try {
+      await nextTick();
+      expect(observe).not.toHaveBeenCalled();
+      single.value = once;
+      await nextTick();
+      expect(margins).toEqual(['0px 0px 50px 0px']);
+      listener.value = first;
+      await nextTick();
+      notify(true);
+      notify(true);
+      expect(first).toHaveBeenCalledTimes(1);
+      listener.value = replacement;
+      await nextTick();
+      notify(false);
+      notify(true);
+      expect(first).toHaveBeenCalledTimes(1);
+      expect(replacement).toHaveBeenCalledTimes(1);
+      expect(once).toHaveBeenCalledTimes(1);
+      expect(observe).toHaveBeenCalledTimes(1);
+      listener.value = undefined;
+      single.value = undefined;
+      await nextTick();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(mounted.host.querySelector('.s-table-scroll-bottom-sentinel')).toBeNull();
+    } finally {
+      mounted.app.unmount();
+      app = null;
+      mounted.host.remove();
+    }
+  });
+
   it('触底检测：IntersectionObserver 哨兵替代滚动与布局轮询并在卸载时释放', async () => {
     let observerCallback: IntersectionObserverCallback | undefined;
     let observerOptions: IntersectionObserverInit | undefined;

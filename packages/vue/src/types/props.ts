@@ -250,6 +250,9 @@ export interface STableProps<TData extends RowData = RowData> {
    * 未提供或返回其他值时默认允许复制。
    */
   onCellRangeCopy?: (payload: STableCellRangeCopyEvent) => boolean | void;
+  /** 触底监听器同时启用哨兵，事件及 .once 仍由 Vue 的 emit 派发。 */
+  onScrollToBottom?: () => void;
+  onScrollToBottomOnce?: () => void;
   /** 启用单元格焦点与方向键导航，并派发 `cellKeydown`。 */
   keyboardNavigation?: boolean;
   /** 行拖拽配置。`true` 使用默认配置；对象用于动画、多选和树形拖拽。 */

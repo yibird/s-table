@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ['main']
+    branches: ['master', 'main']
   pull_request:
 
 jobs:
@@ -22,3 +22,24 @@ jobs:
       - run: pnpm bench:performance:quick
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test:e2e --workers=2
+
+  visual-baseline:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @zchengfeng/s-table-core build
+      - run: pnpm exec playwright install chromium
+      - run: pnpm exec playwright test e2e/specs/agent-visual.spec.ts --project=chromium --grep 'critical state baseline' --workers=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: windows-visual-diffs
+          path: test-results/e2e/

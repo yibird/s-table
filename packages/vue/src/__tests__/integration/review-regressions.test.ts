@@ -577,6 +577,52 @@ describe('审查回归：分页与选择语义', () => {
     expect(decodeRowKey(`${encodeRowKey(1)}\0${2}`)).toBe(1);
   });
 
+  it('含 NUL 的业务键不会覆盖重复行，固定与展开事件仍携带完整键', async () => {
+    const key = 'a\0' + '2';
+    const source = reactive({
+      data: [
+        { id: 'a', name: 'first' },
+        { id: 'a', name: 'duplicate' },
+        { id: key, name: 'distinct' },
+      ],
+    });
+    const pinned = vi.fn();
+    const expanded = vi.fn();
+    let api!: STableInstance<Row>;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const mounted = mountSTable<Row>(() => ({
+        columns: baseColumns,
+        dataSource: source.data,
+        expandable: {},
+        rowKey: 'id',
+        ref: (value: unknown) => {
+          api = value as STableInstance<Row>;
+        },
+        onPinnedRowsChange: pinned,
+        'onUpdate:expandedRowKeys': expanded,
+      }));
+      ({ app, host } = mounted);
+      await nextTick();
+      const model = () => api.getTanStackTable().getCoreRowModel();
+      const ids = model().rows.map((row) => row.id);
+      expect(Object.keys(model().rowsById)).toHaveLength(3);
+      expect(model().rowsById[encodeRowKey(key)]!.original.name).toBe('distinct');
+      api.pinRow(key, 'top');
+      api.expandRow(key);
+      await nextTick();
+      expect(pinned).toHaveBeenCalledWith({ top: [key], bottom: [] });
+      expect(expanded).toHaveBeenCalledWith([key]);
+      expect(api.getExpandedRowKeys()).toEqual([key]);
+      source.data = [...source.data];
+      await nextTick();
+      expect(model().rows.map((row) => row.id)).toEqual(ids);
+      expect(host.querySelector('.s-table-row-pinned-top')?.textContent).toContain('distinct');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('自定义批量选择项收到当前选择快照', async () => {
     const selected: Array<{ keys: STableRowKey[]; rows: Row[] }> = [];
     const mounted = mountSTable<Row>({

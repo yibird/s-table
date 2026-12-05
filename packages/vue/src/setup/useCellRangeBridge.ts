@@ -1,9 +1,7 @@
 import { computed, toRef } from 'vue';
 import type { RowData } from '@tanstack/vue-table';
-import { serializeDelimitedRows } from '@zchengfeng/s-table-core';
-import { createCellRangeClipboard, decodeRowKey } from '../utils';
+import { serializeRangeBlock, decodeRowKey, getCachedCell } from '../utils';
 import { useCellRange } from '../hooks';
-import { isInternalColumn } from '../utils/column';
 import type {
   STableCellRange,
   STableCellRangeCopyEvent,
@@ -37,17 +35,19 @@ export const useCellRangeBridge = <TData extends RowData>(
     const minRow = Math.min(range.startRow, range.endRow);
     const maxRow = Math.max(range.startRow, range.endRow);
     const records: TData[] = [];
-    // 存在 checkbox 选择列时，范围覆盖行的选择状态同步取反。
-    // radio 模式只能保留一个值，不参与批量切换。
-    const toggleSelection = rowSelection.value !== undefined && rowSelection.value.type !== 'radio';
-    const rowKeysToToggle: STableRowKey[] = [];
+    const rowKeysToToggle: STableRowKey[] | undefined =
+      cellRangeSelection.value?.toggleRowSelection === true &&
+      rowSelection.value &&
+      rowSelection.value.type !== 'radio'
+        ? []
+        : undefined;
     for (let index = minRow; index <= maxRow; index++) {
       const row = rows.value[index];
       if (!row) continue;
       records.push(row.original);
-      if (toggleSelection && row.getCanSelect()) rowKeysToToggle.push(decodeRowKey(row.id));
+      rowKeysToToggle?.push(decodeRowKey(row.id));
     }
-    if (rowKeysToToggle.length > 0) toggleRows(rowKeysToToggle);
+    if (rowKeysToToggle?.length) toggleRows(rowKeysToToggle);
     emit('cellRangeSelect', range, records);
   };
 
@@ -218,8 +218,8 @@ export const useCellRangeBridge = <TData extends RowData>(
     } else {
       const displayColumns = getDisplayColumns();
       const ordered = direction === 'left' ? displayColumns : [...displayColumns].reverse();
-      const edgeColumn = ordered.find(
-        (column) => !isInternalColumn(column.id) && column.getIsVisible()
+      const edgeColumn = ordered.find((column) =>
+        getCachedCell(renderedRows[0]!, column).getCanSelect()
       );
       if (edgeColumn) focusColumnId = edgeColumn.id;
     }
@@ -237,39 +237,41 @@ export const useCellRangeBridge = <TData extends RowData>(
     if (active) emit('cellRangeChange', active);
   };
 
-  /** 活动区间的列 ID 切片；多区间时不能使用全局列并集，否则值矩阵会错位。 */
-  const getActiveRangeColumnIds = (): string[] => {
-    const bounds = table.getCellSelectionBounds().at(-1);
-    if (!bounds) return [];
-    return getDisplayColumns()
-      .slice(bounds.minColumnIndex, bounds.maxColumnIndex + 1)
-      .map((column) => column.id);
-  };
-
-  /**
-   * 剪贴板列 id 会过滤内部列；row 模式下值矩阵包含内部列，
-   * 必须按同一组列索引过滤，避免复制结果错位。
-   */
-  const getCopySelectedValues = () => {
-    const grid = table.getSelectedCellRangesData().at(-1);
-    if (!grid) return grid;
-    const columnIds = getActiveRangeColumnIds();
-    const keepIndexes: number[] = [];
-    for (let index = 0; index < columnIds.length; index++) {
-      if (!isInternalColumn(columnIds[index]!)) keepIndexes.push(index);
+  const serializeCellRange = (
+    options: STableCopyOptions,
+    source: STableCellRangeCopyEvent['source'],
+    nativeEvent?: KeyboardEvent | ClipboardEvent
+  ): STableCellRangeCopyEvent | null => {
+    const active = cellRange.value;
+    if (!active) return null;
+    const bounds = table.getCellSelectionBounds();
+    const grids = table.getSelectedCellRangesData();
+    const displayIds = tableModel.visibleColumnIds.value;
+    const all = options.ranges === 'all';
+    const blocks: string[] = [];
+    let columnIds: readonly string[] = [];
+    for (let i = all ? 0 : bounds.length - 1; i >= 0 && i < bounds.length; i++) {
+      const region = bounds[i]!;
+      const grid = grids[i];
+      const range = toPublicRange(region);
+      if (!grid || !range) continue;
+      const ids = displayIds.slice(region.minColumnIndex, region.maxColumnIndex + 1);
+      const block = serializeRangeBlock(
+        range,
+        ids,
+        grid,
+        options,
+        source,
+        (id) => getColumnById(id)?.header,
+        cellRangeSelection.value?.formatRangeCellText
+      );
+      blocks.push(block.text);
+      columnIds = all ? ids : block.columnIds;
     }
-    if (keepIndexes.length === columnIds.length) return grid;
-    return grid.map((row) => keepIndexes.map((index) => row[index]));
+    return blocks.length
+      ? { range: { ...active }, text: blocks.join('\r\n\r\n'), columnIds, source, nativeEvent }
+      : null;
   };
-
-  const { serialize: serializeCellRange } = createCellRangeClipboard({
-    getRange: () => (cellRange.value ? { ...cellRange.value } : null),
-    getColumnIds: getActiveRangeColumnIds,
-    getSelectedValues: getCopySelectedValues,
-    getColumnHeader: (columnId) => getColumnById(columnId)?.header,
-    isInternalColumn,
-    formatCellText: (textContext) => cellRangeSelection.value?.formatRangeCellText?.(textContext),
-  });
 
   /**
    * Vue 的 emit 不会返回监听器结果，因此可取消监听器声明为 onCellRangeCopy callback prop；
@@ -287,67 +289,6 @@ export const useCellRangeBridge = <TData extends RowData>(
 
   /** 将当前框选写入系统剪贴板，并返回生成的文本。 */
   const copyCellRange = async (options: STableCopyOptions = {}): Promise<string> => {
-    if (options.ranges === 'all') {
-      const grids = table.getSelectedCellRangesData();
-      const bounds = table.getCellSelectionBounds();
-      if (grids.length === 0) return '';
-      const displayColumns = getDisplayColumns();
-      const text = grids
-        .map((grid, rangeIndex) => {
-          const rangeBounds = bounds[rangeIndex];
-          if (!rangeBounds) return '';
-          const keepIndexes: number[] = [];
-          for (let index = 0; index < (grid[0]?.length ?? 0); index++) {
-            const column = displayColumns[rangeBounds.minColumnIndex + index];
-            if (column && !isInternalColumn(column.id)) keepIndexes.push(index);
-          }
-          const values = grid.map((row) => keepIndexes.map((index) => row[index]));
-          const columnIds = keepIndexes
-            .map((index) => displayColumns[rangeBounds.minColumnIndex + index]?.id)
-            .filter((id): id is string => Boolean(id));
-          const publicRange = toPublicRange(rangeBounds);
-          const formatted =
-            publicRange && cellRangeSelection.value?.formatRangeCellText
-              ? cellRangeSelection.value.formatRangeCellText({
-                  range: publicRange,
-                  values,
-                  columnIds,
-                  headers: columnIds.map((id) => {
-                    const header = getColumnById(id)?.header;
-                    return typeof header === 'string' || typeof header === 'number'
-                      ? String(header)
-                      : id;
-                  }),
-                  source: 'api',
-                })
-              : undefined;
-          return (
-            formatted ??
-            serializeDelimitedRows(values, {
-              delimiter: options.delimiter ?? '\t',
-              preventFormulaInjection: options.preventFormulaInjection,
-            })
-          );
-        })
-        .filter(Boolean)
-        .join('\r\n\r\n');
-      if (!text) return '';
-      // 与单区间复制保持一致：监听器仍可拒绝写入剪贴板。
-      if (
-        !canCopyCellRange({
-          range: { ...cellRange.value! },
-          text,
-          columnIds: getActiveRangeColumnIds(),
-          source: 'api',
-        })
-      ) {
-        return '';
-      }
-      if (options.writeToClipboard !== false && typeof navigator !== 'undefined') {
-        await navigator.clipboard?.writeText?.(text);
-      }
-      return text;
-    }
     const payload = serializeCellRange(options, 'api');
     if (!payload) return '';
     if (!canCopyCellRange(payload)) return '';
@@ -362,7 +303,8 @@ export const useCellRangeBridge = <TData extends RowData>(
    * 编辑器内的文本选择不属于表格框选，继续交由浏览器处理。
    */
   const handleCellRangeCopy = (event: ClipboardEvent) => {
-    if (isEditableCopyTarget(event.target)) return;
+    if (event.defaultPrevented || !event.clipboardData || isEditableCopyTarget(event.target))
+      return;
     const payload = serializeCellRange({}, 'clipboard', event);
     if (!payload) return;
 
@@ -383,15 +325,13 @@ export const useCellRangeBridge = <TData extends RowData>(
     ) {
       return;
     }
+    // 非安全上下文等没有 async clipboard 的环境，把此次快捷键交回原生 copy 事件。
+    const clipboard = context.rootRef.value?.ownerDocument.defaultView?.navigator.clipboard;
+    if (typeof clipboard?.writeText !== 'function') return;
     const payload = serializeCellRange({}, 'keyboard', event);
-    if (!payload) return;
-    if (!canCopyCellRange(payload)) return;
-
+    if (!payload || !canCopyCellRange(payload) || event.defaultPrevented) return;
     event.preventDefault();
-    if (typeof navigator === 'undefined') return;
-    // 键盘事件不能 await；失败时保持现有选区，调用方仍可通过实例 API 显式处理权限错误。
-    const writePromise = navigator.clipboard?.writeText?.(payload.text);
-    writePromise?.catch(() => undefined);
+    clipboard.writeText(payload.text).catch(() => undefined);
   };
   return {
     cellRange,

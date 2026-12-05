@@ -74,19 +74,20 @@ test.describe('性能基线', () => {
       return usage.usedSize as number;
     };
 
-    // 预热：Vue 运行时与首帧分配在测量前完成。
-    for (let index = 0; index < 5; index++) {
-      await toggle.click();
-      await expect(cycleCount).toHaveText(`cycle:${index + 1}`);
-    }
+    const table = page.getByTestId('leak-table').locator('table');
+    const runCycles = async (count: number) => {
+      for (let index = 0; index < count; index++) {
+        await toggle.click();
+        await expect(table).toBeAttached();
+        await toggle.click();
+        await expect(table).toHaveCount(0);
+      }
+    };
+    await runCycles(5);
+    await expect(cycleCount).toHaveText('cycle:5');
     const heapBefore = await heapUsed();
-
-    // 正式测量：反复挂载/卸载。
-    const cycles = 30;
-    for (let index = 0; index < cycles; index++) {
-      await toggle.click();
-      await expect(cycleCount).toHaveText(`cycle:${5 + index + 1}`);
-    }
+    await runCycles(30);
+    await expect(cycleCount).toHaveText('cycle:35');
     const heapAfter = await heapUsed();
 
     // 30 次完整挂载/卸载后的净增长应远小于单次表格的常驻成本。

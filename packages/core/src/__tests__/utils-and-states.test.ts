@@ -144,6 +144,25 @@ describe('行键解析与分配', () => {
     expect(() => resolveRowKey({ id: {} } as { id: string }, 0, 'id')).toThrow(TypeError);
   });
 
+  it('合法字符串键与重复键的内部 ID 不碰撞，重建后仍能还原业务键', () => {
+    const keys = ['a', 'a', 'a\u00002', '\0', '%00\0%25', 's0:a%002', '', '1', 1, 'a\\"b'];
+    const allocator = createRowIdAllocator();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const build = () => {
+        allocator.resetForBuild(keys);
+        return keys.map((key) => allocator.alloc(encodeRowKey(key), key));
+      };
+      const ids = build();
+      expect(new Set(ids).size).toBe(keys.length);
+      expect(ids.every((id) => !id.includes('\0'))).toBe(true);
+      expect(ids.map(decodeRowKey)).toEqual(keys);
+      expect(build()).toEqual(ids);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('编码、解码与重复 id 消歧', () => {
     expect(encodeRowKey(1)).toBe('n:1');
     expect(encodeRowKey('1')).toBe('s:1');

@@ -104,6 +104,19 @@ for (const theme of ['light', 'dark'] as const) {
     await scope.locator('th[data-column-id="name"] .s-table-filter-trigger').click();
     const popup = page.locator('.s-table-filter-dropdown');
     await expect(popup).toBeVisible();
+    // 各引擎均验证真实命中层级，而不只检查元素的 visible 状态。
+    await expect
+      .poll(() =>
+        popup.evaluate((el) => {
+          const { left, top, width, height } = el.getBoundingClientRect();
+          return el.contains(el.ownerDocument.elementFromPoint(left + width / 2, top + height / 2));
+        })
+      )
+      .toBe(true);
+    await expect(popup).toHaveCSS(
+      'background-color',
+      theme === 'dark' ? 'rgb(20, 20, 20)' : 'rgb(255, 255, 255)'
+    );
     if (compareScreenshots) {
       await expect(popup).toHaveScreenshot(`critical-filter-${theme}.png`, screenshotOptions);
     }

@@ -48,25 +48,27 @@ export const normalizeSelectionIntent = (
 
 export const updateSelectionIntentRows = (
   current: STableSelectionIntent,
-  keys: readonly STableRowKey[],
-  selected: boolean,
+  keys: Iterable<STableRowKey>,
+  selected: boolean | ((key: STableRowKey) => boolean),
   selectionType: STableSelectionType = 'checkbox'
 ): STableSelectionIntent => {
+  const shouldSelect = (key: STableRowKey) =>
+    typeof selected === 'boolean' ? selected : selected(key);
   if (selectionType === 'radio') {
-    return selected && keys[0] !== undefined
-      ? { mode: 'include', includedRowKeys: [keys[0]] }
+    const first = keys[Symbol.iterator]().next();
+    return !first.done && shouldSelect(first.value)
+      ? { mode: 'include', includedRowKeys: [first.value] }
       : cloneSelectionIntent(EMPTY_SELECTION_INTENT);
   }
-  const currentKeys = new Map<string, STableRowKey>();
-  const exceptions = current.mode === 'all' ? current.excludedRowKeys : current.includedRowKeys;
-  for (const key of exceptions) currentKeys.set(encodeRowKey(key), key);
+  // Set 保持原来的键序，并区分同文本的 string / number；整批操作只复制一次。
+  const currentKeys = new Set(
+    current.mode === 'all' ? current.excludedRowKeys : current.includedRowKeys
+  );
   for (const key of keys) {
-    const identity = encodeRowKey(key);
-    const shouldBeException = current.mode === 'all' ? !selected : selected;
-    if (shouldBeException) currentKeys.set(identity, key);
-    else currentKeys.delete(identity);
+    if (shouldSelect(key) !== (current.mode === 'all')) currentKeys.add(key);
+    else currentKeys.delete(key);
   }
-  const nextKeys = [...currentKeys.values()];
+  const nextKeys = [...currentKeys];
   return current.mode === 'all'
     ? { mode: 'all', excludedRowKeys: nextKeys }
     : { mode: 'include', includedRowKeys: nextKeys };

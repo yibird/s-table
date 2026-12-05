@@ -216,6 +216,7 @@ export const useScroll = ({
   // ==================== 2. 触底检测（IntersectionObserver 哨兵） ====================
   const isScrollToBottom = shallowRef(false);
   let bottomObserver: IntersectionObserver | null = null;
+  let removeBottomFallback: (() => void) | undefined;
 
   const setBottomReached = (reached: boolean) => {
     if (isScrollToBottom.value === reached) return;
@@ -226,6 +227,8 @@ export const useScroll = ({
   const detachScrollToBottom = () => {
     bottomObserver?.disconnect();
     bottomObserver = null;
+    removeBottomFallback?.();
+    removeBottomFallback = undefined;
     isScrollToBottom.value = false;
   };
 
@@ -245,7 +248,19 @@ export const useScroll = ({
           | undefined
       )?.IntersectionObserver ??
       (typeof IntersectionObserver !== 'undefined' ? IntersectionObserver : undefined);
-    if (!observerConstructor) return;
+    if (!observerConstructor) {
+      const check = () =>
+        setBottomReached(element.scrollHeight - element.clientHeight - element.scrollTop <= offset);
+      element.addEventListener('scroll', check, { passive: true });
+      const win = getOwnerWindow(element);
+      win?.addEventListener('resize', check);
+      removeBottomFallback = () => {
+        element.removeEventListener('scroll', check);
+        win?.removeEventListener('resize', check);
+      };
+      check();
+      return;
+    }
 
     // rootMargin 把视口下边缘向外扩展触底阈值；哨兵只会在“进入/离开底部区域”
     // 的状态翻转时被回调，内容高度、视口尺寸或滚动位置变化均由浏览器重新求交，

@@ -16,12 +16,12 @@ const columns: STableColumn<Row>[] = [
 const createRows = (count: number): Row[] =>
   Array.from({ length: count }, (_, index) => ({ id: index + 1, name: `User ${index + 1}` }));
 
-// 初始为挂载态；spec 通过点击按钮反复挂载/卸载以测量堆增长。
-const mounted = ref(true);
+// 每次回到未挂载态代表一个完整周期，堆基线和终点都不包含表格实例。
+const mounted = ref(false);
 const cycle = ref(0);
 const toggle = () => {
-  cycle.value += 1;
   mounted.value = !mounted.value;
+  if (!mounted.value) cycle.value++;
 };
 </script>
 

@@ -24,7 +24,7 @@ export const useView = <TData extends RowData>(
     scrollBottomSentinelRef: Readonly<ShallowRef<HTMLElement | null>>;
   }
 ) => {
-  const { props, slots, emit, virtual, preserveRow } = context;
+  const { props, emit, virtual, preserveRow } = context;
   const { editingState, setEditValue, commitEdit, cancelEdit, expandedRowKeys } = dataState;
   const { table, centerRows, fixedColumnStyles, visibleLeafColumnById } = tableModel;
   const { isCellRangeDragging, handleCellMouseEnter } = cellRange;
@@ -102,7 +102,7 @@ export const useView = <TData extends RowData>(
     onCancel: cancelEdit,
   }));
 
-  // 滚动触底配置：只有使用触底插槽或显式配置阈值时才挂载哨兵与观察器。
+  // 使用事件监听器、触底插槽或显式阈值时才挂载哨兵。
   const scrollToBottomOffset = toRef(() => {
     const v = virtual.value;
     if (isRowVirtualEnabled(v) && typeof v === 'object') return v.scrollToBottomOffset;
@@ -110,7 +110,9 @@ export const useView = <TData extends RowData>(
   });
 
   const scrollToBottomEnabled = computed(
-    () => Boolean(slots.scrollToBottom) || scrollToBottomOffset.value !== undefined
+    () =>
+      Boolean(props.onScrollToBottom || props.onScrollToBottomOnce) ||
+      scrollToBottomOffset.value !== undefined
   );
   // 统一滚动能力：框选边缘自动滚动、触底检测（IntersectionObserver 哨兵）和固定列阴影。
   const {
@@ -135,8 +137,8 @@ export const useView = <TData extends RowData>(
       },
     },
     scrollToBottom: {
+      // 哨兵由模板按监听器、阈值或插槽创建；动态插槽变化不依赖 slots 对象的响应性。
       sentinel: scrollBottomSentinelRef,
-      enabled: scrollToBottomEnabled,
       offset: scrollToBottomOffset,
       onScrollToBottom: () => emit('scrollToBottom'),
     },

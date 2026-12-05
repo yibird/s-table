@@ -23,6 +23,67 @@ export const selectRowsByParity = <TRow extends SelectableRowLike>(
 export const selectableRows = <TRow extends SelectableRowLike>(rows: readonly TRow[]): TRow[] =>
   rows.filter((row) => row.getCanSelect?.() !== false);
 
+/** 一次手势只遍历涉及的根子树；先下传显式操作，再由叶到根汇总可选后代。 */
+export const cascadeRowSelection = <
+  R extends { subRows: readonly R[]; getCanSelect: () => boolean },
+>(
+  requests: ReadonlyMap<R, boolean>,
+  parentOf: (row: R) => R | undefined,
+  isSelected: (row: R) => boolean
+): Map<R, boolean> => {
+  const roots = new Set<R>();
+  const path = new Set<R>();
+  for (const target of requests.keys()) {
+    let row: R | undefined = target;
+    while (row && !path.has(row)) {
+      path.add(row);
+      const parent = parentOf(row);
+      if (!parent) roots.add(row);
+      row = parent;
+    }
+  }
+  const changes = new Map<R, boolean>();
+  type Frame = { row: R; desired?: boolean; child: number; hasVotes: boolean; all: boolean };
+  for (const root of roots) {
+    const stack: Frame[] = [
+      { row: root, desired: requests.get(root), child: 0, hasVotes: false, all: true },
+    ];
+    while (stack.length) {
+      const frame = stack[stack.length - 1]!;
+      const child = frame.row.subRows[frame.child++];
+      if (child) {
+        stack.push({
+          row: child,
+          desired: requests.get(child) ?? frame.desired,
+          child: 0,
+          hasVotes: false,
+          all: true,
+        });
+        continue;
+      }
+      const row = frame.row;
+      const eligible = row.getCanSelect();
+      if (eligible) {
+        const previous = isSelected(row);
+        const next =
+          frame.hasVotes && (frame.desired !== undefined || path.has(row))
+            ? frame.all
+            : (frame.desired ?? previous);
+        if (next !== previous) changes.set(row, next);
+        frame.hasVotes = true;
+        frame.all &&= next;
+      }
+      stack.pop();
+      const parent = stack.at(-1);
+      if (parent && frame.hasVotes) {
+        parent.hasVotes = true;
+        parent.all &&= frame.all;
+      }
+    }
+  }
+  return changes;
+};
+
 /** 过滤掉数据源中已不存在的行键（`preserveSelectedRowKeys` 为 false 时的语义）。 */
 export const filterExistingRowKeys = <TKey extends STableRowKey>(
   keys: readonly TKey[],

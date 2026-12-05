@@ -70,6 +70,7 @@ export const useTableModel = <TData extends RowData>(
     fixedColumnStyles,
   } = useSTable<TData>({
     props,
+    cellRangeSelection: context.cellRangeSelection,
     normalizedColumns,
     expandable,
     rowModelDependencyToken,

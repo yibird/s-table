@@ -140,7 +140,7 @@
           </Summary>
         </table>
         <div
-          v-if="scrollToBottomEnabled"
+          v-if="$slots.scrollToBottom || scrollToBottomEnabled"
           ref="scrollBottomSentinelRef"
           class="s-table-scroll-bottom-sentinel"
           aria-hidden="true"
@@ -255,6 +255,8 @@ const props = withDefaults(defineProps<STableProps<TData>>(), {
   // 使 `title !== undefined` / `footer !== undefined` 恒成立。
   title: undefined,
   footer: undefined,
+  // 保留未提供与显式 false 的区别，否则别名会遮住 cellRangeSelection。
+  rangeSelection: undefined,
   columnResizeMode: 'onEnd',
   paginationPlacement: 'bottomEnd',
   keyboardNavigation: true,
@@ -262,7 +264,11 @@ const props = withDefaults(defineProps<STableProps<TData>>(), {
   locale: () => defaultLocale,
 });
 defineSlots<STableSlots<TData>>();
-const emit = defineEmits<STableEmits<TData>>();
+// 触底监听器也是启用条件。声明为响应式 prop 而不是 runtime emit，避免 Vue 跳过仅监听器变化的更新。
+// emit 仍走 Vue 的事件分发（包括 .once），不手动调用两份回调。
+const emit = defineEmits<Omit<STableEmits<TData>, 'scrollToBottom'>>() as import('vue').EmitFn<
+  STableEmits<TData>
+>;
 const slots = useSlots();
 const resolvedLocale = computed(() => mergeLocale(props.locale));
 const rootRef = useTemplateRef<HTMLElement>('rootRef');
@@ -378,16 +384,25 @@ const view = useView<TData>(context, dataState, tableModel, cellRangeState, {
 });
 /** 滚动到目标行/列后聚焦对应单元格。 */
 const focusCellElement = (rowIndex: number, columnIndex: number) => {
+  const find = () =>
+    scrollContainerRef.value?.querySelector<HTMLElement>(
+      `:scope > table > tbody > tr > td[data-row-index="${rowIndex}"][data-col-index="${columnIndex}"][tabindex]`
+    );
+  const rendered = find();
+  if (rendered) {
+    rendered.focus();
+    return;
+  }
+  const centerIndex = rowIndex - tableModel.topRows.value.length;
+  if (
+    centerIndex >= 0 &&
+    centerIndex < tableModel.centerRows.value.length &&
+    view.virtualEnabled.value
+  )
+    view.scrollToIndex(centerIndex);
   const columnId = tableModel.visibleColumnIds.value[columnIndex];
-  view.scrollToIndex(rowIndex);
-  if (columnId) view.scrollToColumn(columnId);
-  nextTick(() => {
-    rootRef.value
-      ?.querySelector<HTMLElement>(
-        `tbody td[data-row-index="${rowIndex}"][data-col-index="${columnIndex}"][tabindex]`
-      )
-      ?.focus();
-  });
+  if (columnId && view.renderedColumns.value.length) view.scrollToColumn(columnId);
+  nextTick(() => find()?.focus());
 };
 
 /** 虚拟窗口边缘：滚动到目标行/列后重新聚焦对应单元格。 */

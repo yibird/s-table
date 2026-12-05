@@ -197,6 +197,27 @@ describe('框选键盘与多区间 API', () => {
     });
   });
 
+  it('复制所有区间时为每个区间输出对应表头', async () => {
+    const instance = await mount();
+    instance.focusCell(0, 0);
+    instance.addCellRange({ startRow: 1, startCol: 1, endRow: 1, endCol: 1 });
+    expect(
+      await instance.copyCellRange({ ranges: 'all', includeHeaders: true, writeToClipboard: false })
+    ).toBe('ID\r\n1\r\n\r\nName\r\nb');
+  });
+
+  it('多区间复制保留 formatter 返回的空区间文本', async () => {
+    const instance = await mount({
+      formatRangeCellText: ({ columnIds }: { columnIds: string[] }) =>
+        columnIds.includes('id') ? '' : '末项',
+    });
+    instance.focusCell(0, 0);
+    instance.addCellRange({ startRow: 1, startCol: 1, endRow: 1, endCol: 1 });
+    expect(await instance.copyCellRange({ ranges: 'all', writeToClipboard: false })).toBe(
+      '\r\n\r\n末项'
+    );
+  });
+
   it('formatRangeCellText 覆盖复制文本', async () => {
     const instance = await mount({
       formatRangeCellText: ({ values }: { values: readonly (readonly unknown[])[] }) =>

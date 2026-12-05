@@ -64,27 +64,34 @@ export function resolveRowKey<TData extends STableRowData>(
   return index;
 }
 
-/** 类型前缀保证数字和同文本字符串拥有不同且可逆的 TanStack row.id。 */
-export const encodeRowKey = (key: STableRowKey): string =>
-  typeof key === 'number' ? `n:${key}` : `s:${key}`;
+/** 普通键不换 ID；含控制字符的字符串单独编码，避免在 SSR 属性或 CSS 选择器中丢失字符。 */
+export const encodeRowKey = (key: STableRowKey): string => {
+  if (typeof key === 'number') return `n:${key}`;
+  if (/[\0\r\n\f]/.test(key)) return `q:${JSON.stringify(key)}`;
+  return `s:${key}`;
+};
 
-/** 重复业务 key 的内部区分符；解码时剥掉，公开 API 仍看到原始 rowKey。 */
-const ROW_ID_DISAMBIGUATOR = '\0';
-
-/** 同一公开 key 第 2 次出现起追加后缀，避免 TanStack `rowsById` 互相覆盖。 */
+/** 第 2 次出现起使用独立命名空间，不与任意合法业务键冲突。 */
 export const disambiguateRowId = (baseId: string, occurrence: number): string =>
-  occurrence <= 1 ? baseId : `${baseId}${ROW_ID_DISAMBIGUATOR}${occurrence}`;
+  occurrence <= 1 ? baseId : `d:${occurrence}:${baseId}`;
 
-/**
- * 从 STable 写入 TanStack 的内部 row.id 恢复公开 key。
- *
- * 行模型创建时已经执行过一次用户 rowKey；后续渲染、选择和展开直接解码 row.id，
- * 可避免在可见行/选中行热路径重复调用业务函数，并保证同一 Row 的身份始终一致。
- * `s:` 后的内容无需额外转义：解码只移除首个类型前缀，其余字符均属于原始 key。
- */
+/** 从内部 row.id 还原业务键，无需重新执行用户 rowKey 函数。 */
 export const decodeRowKey = (rowId: string): STableRowKey => {
-  const separator = rowId.indexOf(ROW_ID_DISAMBIGUATOR);
-  const encoded = separator === -1 ? rowId : rowId.slice(0, separator);
+  // 旧版本为重复键附加 NUL 后缀；只读兼容，新生成的 ID 不再含有 NUL。
+  const legacySuffix = rowId.indexOf('\0');
+  const encoded =
+    legacySuffix >= 0
+      ? rowId.slice(0, legacySuffix)
+      : rowId.startsWith('d:')
+        ? rowId.replace(/^d:\d+:/, '')
+        : rowId;
+  if (encoded.startsWith('q:"') && encoded.endsWith('"')) {
+    try {
+      return JSON.parse(encoded.slice(2)) as string;
+    } catch {
+      return rowId;
+    }
+  }
   if (encoded.startsWith('s:')) return encoded.slice(2);
   if (encoded.startsWith('n:')) {
     const numeric = Number(encoded.slice(2));

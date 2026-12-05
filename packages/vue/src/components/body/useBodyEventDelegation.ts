@@ -313,30 +313,30 @@ export const useBodyEventDelegation = <TData extends RowData>(
     options.emit('cellKeydown', cell.row, cell.columnId, cell.index, cell.columnIndex, event);
     if (event.defaultPrevented) return;
     if (!options.getKeyboardNavigation()) return;
-    const isEditableTarget = Boolean(
-      (event.target as Element | null)?.matches?.('input,select,textarea,[contenteditable]')
-    );
-    if (isEditableTarget) return;
+    // 单元格内部的按钮、输入框和业务编辑器拥有自己的键盘交互。
+    if (event.target !== cell.cellElement || cell.cellElement.isContentEditable) return;
 
-    // Tab / Shift+Tab：在单元格之间移动；到达首/末格时交还浏览器，正常离开表格。
     if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
-      const tabCell = findOwnedElement<HTMLTableCellElement>(
-        event.target,
-        'td[tabindex]',
-        event.currentTarget
-      );
-      const tabRow = tabCell?.closest('tr.s-table-row');
-      const rowIndex = Number(tabRow?.getAttribute('data-row-index'));
-      const columnIndex = Number(tabCell?.dataset.colIndex);
-      if (
-        tabCell &&
-        Number.isFinite(rowIndex) &&
-        Number.isFinite(columnIndex) &&
-        options.onTabNavigate?.(rowIndex, columnIndex, event.shiftKey)
+      if (options.getCellRangeEnabled()) {
+        if (options.onTabNavigate?.(cell.index, cell.columnIndex, event.shiftKey))
+          event.preventDefault();
+      } else if (
+        !event.shiftKey &&
+        cell.cellElement ===
+          (event.currentTarget as HTMLElement).querySelector('td[data-column-id][tabindex]')
       ) {
-        event.preventDefault();
-        return;
+        // 从滚动容器进入时已聚焦首格；普通表格继续访问被跳过的表头控件，不逐格拦截 Tab。
+        const headerControl = cell.cellElement
+          .closest('table')
+          ?.tHead?.querySelector<HTMLElement>(
+            'button:not(:disabled), [tabindex="0"], input:not(:disabled), a[href]'
+          );
+        if (headerControl) {
+          event.preventDefault();
+          headerControl.focus();
+        }
       }
+      return;
     }
 
     // 框选快捷键：Ctrl/Cmd+A、Escape、方向键移动 / 扩展 / 延伸到边界。

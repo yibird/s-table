@@ -54,15 +54,9 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/vue-table';
-import type { STableExpandable, STableProps } from '../types';
+import type { STableCellRangeSelection, STableExpandable, STableProps } from '../types';
 import type { STableColumnMeta } from '../types/column';
-import {
-  createRowIdAllocator,
-  encodeRowKey,
-  isInternalColumn,
-  resolveCellRangeSelection,
-  resolveRowKey,
-} from '../utils';
+import { createRowIdAllocator, encodeRowKey, isInternalColumn, resolveRowKey } from '../utils';
 import { getTreeChildren } from '@zchengfeng/s-table-core';
 import { SELECTION_COLUMN_ID } from '../constants';
 import { useColumnMetrics } from './column/useColumnMetrics';
@@ -76,6 +70,7 @@ import { installPinnedRowsDisplayOrder, useTableAtoms } from '../adapter';
 type UseSTableOptions<TData extends RowData> = {
   /** 表格组件 props。 */
   props: Readonly<STableProps<TData>>;
+  cellRangeSelection: Readonly<Ref<STableCellRangeSelection | undefined>>;
   /** 归一化后的内部列定义。 */
   normalizedColumns: Readonly<Ref<ColumnDef<TableFeatures, TData, unknown>[]>>;
   /** 展开配置，作为行是否可展开的唯一业务判断入口。 */
@@ -197,6 +192,7 @@ const defaultFeatures = tableFeatures({
  */
 export const useSTable = <TData extends RowData>({
   props,
+  cellRangeSelection,
   normalizedColumns,
   expandable,
   rowModelDependencyToken,
@@ -268,8 +264,7 @@ export const useSTable = <TData extends RowData>({
    * 展开、拖拽、序号等功能列排除在外。
    */
   const canSelectCell = (cell: Cell<TableFeatures, TData>): boolean => {
-    const config = resolveCellRangeSelection(props.rangeSelection, props.cellRangeSelection);
-    if (!config) return false;
+    if (!cellRangeSelection.value) return false;
     return !isInternalColumn(cell.column.id) || cell.column.id === SELECTION_COLUMN_ID;
   };
 
@@ -318,7 +313,7 @@ export const useSTable = <TData extends RowData>({
     // 业务 rowKey 直接作为 TanStack row.id，后续选择、展开和定位统一复用 rowsById。
     getRowId: (record: TData, index: number, parentRow?: Row<TableFeatures, TData>) => {
       // TanStack 可能在 data 引用不变时重建 Core Row Model；根首行是一次遍历的稳定边界，
-      // 在这里重置重复 key 后缀，避免同一行因跨次构建累计为 `\0\2`、`\0\3` 等新 ID。
+      // 在这里重置重复键计数，避免同一行在下一次构建时获得不同的 ID。
       if (!parentRow && index === 0) rowIdAllocator.resetForBuild(tableData.value);
       else rowIdAllocator.resetIfSourceChanged(tableData.value);
       if (props.rowKey) {
@@ -389,14 +384,14 @@ export const useSTable = <TData extends RowData>({
     // 单元格范围只由 TanStack 管理；组件层仅把 ID 角点适配成公开的索引范围。
     enableCellSelection: canSelectCell,
     get enableCellRangeSelection() {
-      return Boolean(resolveCellRangeSelection(props.rangeSelection, props.cellRangeSelection));
+      return !!cellRangeSelection.value;
     },
     get enableMultiCellRangeSelection() {
-      const config = resolveCellRangeSelection(props.rangeSelection, props.cellRangeSelection);
-      return config ? config.multi !== false : false;
+      const config = cellRangeSelection.value;
+      return !!config && config.multi !== false;
     },
     get enableCellSelectionDrag() {
-      return Boolean(resolveCellRangeSelection(props.rangeSelection, props.cellRangeSelection));
+      return !!cellRangeSelection.value;
     },
     get enableCellSpanning() {
       return hasCellSpanning.value;

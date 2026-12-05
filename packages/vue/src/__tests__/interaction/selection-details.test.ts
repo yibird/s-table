@@ -142,6 +142,33 @@ describe('选择细节', () => {
     expect(instance.getSelectedRowKeys()).toEqual([1]);
   });
 
+  it('深树从叶向根合并，禁用中间节点不参与选择也不截断后代', async () => {
+    const chain: Row = {
+      id: 1,
+      name: 'root',
+      children: [
+        {
+          id: 2,
+          name: 'disabled',
+          children: [{ id: 3, name: 'parent', children: [{ id: 4, name: 'leaf' }] }],
+        },
+      ],
+    };
+    const instance = await mount({
+      dataSource: [chain],
+      tree: {},
+      defaultExpandAllRows: true,
+      rowSelection: {
+        type: 'checkbox',
+        checkStrictly: false,
+        getCheckboxProps: (row: Row) => ({ disabled: row.id === 2 }),
+      },
+    });
+    host!.querySelector<HTMLInputElement>('tr[data-row-key="4"] input')!.click();
+    await nextTick();
+    expect(instance.getSelectedRowKeys()).toEqual([1, 3, 4]);
+  });
+
   it('checkStrictly=false 时子行全部选中会回填父行', async () => {
     const instance = await mount({
       dataSource: treeData,

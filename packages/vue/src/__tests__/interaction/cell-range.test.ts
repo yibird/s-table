@@ -4,7 +4,7 @@ import STable from '../../STable.vue';
 import { mountSTable } from '../helpers';
 import { SELECTION_COLUMN_ID } from '../../constants';
 import type { STableCellRange, STableColumn, STableInstance, STableProps } from '../../types';
-import { createCellRangeClipboard } from '../../utils';
+import { serializeRangeBlock } from '../../utils';
 
 interface Row {
   id: number;
@@ -33,15 +33,15 @@ afterEach(() => {
 
 describe('cellRangeSelection', () => {
   it('复制表头只序列化文本，渲染函数或 VNode 回退为列 ID', () => {
-    const clipboard = createCellRangeClipboard({
-      getRange: () => ({ startRow: 0, startCol: 0, endRow: 0, endCol: 1 }),
-      getColumnIds: () => ['name', 'score'],
-      getSelectedValues: () => [['Ada', 99]],
-      getColumnHeader: (columnId) => (columnId === 'name' ? () => '姓名' : 42),
-      isInternalColumn: () => false,
-    });
-
-    expect(clipboard.serialize({ includeHeaders: true }, 'api')?.text).toBe('name\t42\r\nAda\t99');
+    const result = serializeRangeBlock(
+      { startRow: 0, startCol: 0, endRow: 0, endCol: 1 },
+      ['name', 'score'],
+      [['Ada', 99]],
+      { includeHeaders: true },
+      'api',
+      (id) => (id === 'name' ? () => '姓名' : 42)
+    );
+    expect(result.text).toBe('name\t42\r\nAda\t99');
   });
 
   it('运行时启停框选仍保留简单单元格快路径，不受行级 v-memo 阻断', async () => {
@@ -76,6 +76,69 @@ describe('cellRangeSelection', () => {
     expect(firstCell().classList.contains('s-table-cell-range-selected')).toBe(false);
   });
 
+  it.each([undefined, false, true])(
+    '框选完成保留选区，仅显式 toggleRowSelection=%s 联动受控选择',
+    async (toggleRowSelection) => {
+      const updated = vi.fn();
+      const selected = vi.fn();
+      const rangeSelected = vi.fn();
+      const mounted = mountSTable<Row>({
+        columns,
+        dataSource,
+        rowKey: 'id',
+        selectedRowKeys: [2],
+        rowSelection: { type: 'checkbox' },
+        cellRangeSelection: toggleRowSelection === undefined ? {} : { toggleRowSelection },
+        'onUpdate:selectedRowKeys': updated,
+        onSelectChange: selected,
+        onCellRangeSelect: rangeSelected,
+      });
+      ({ app, host } = mounted);
+      await nextTick();
+      const cells = host.querySelectorAll('tbody td[data-column-id="id"]');
+      cells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      cells[1]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      document.dispatchEvent(new MouseEvent('mouseup'));
+      await nextTick();
+      expect(rangeSelected).toHaveBeenCalledWith(
+        { startRow: 0, startCol: 1, endRow: 1, endCol: 1 },
+        dataSource
+      );
+      expect(host.querySelectorAll('.s-table-cell-range-selected')).toHaveLength(2);
+      expect(updated.mock.calls).toEqual(toggleRowSelection ? [[[1]]] : []);
+      expect(selected).toHaveBeenCalledTimes(toggleRowSelection ? 1 : 0);
+      expect(host.querySelector('.s-table-row-selected')?.getAttribute('data-row-key')).toBe('2');
+    }
+  );
+
+  it('rangeSelection 可显式关闭旧属性启用的框选，撤去别名后恢复', async () => {
+    const state = reactive<{ alias?: false | 'single' }>({});
+    const mounted = mountSTable<Row>(() => ({
+      columns,
+      dataSource,
+      rowKey: 'id',
+      cellRangeSelection: true,
+      rangeSelection: state.alias,
+    }));
+    ({ app, host } = mounted);
+    const clickCell = async () => {
+      await nextTick();
+      host!
+        .querySelector('tbody td')!
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      document.dispatchEvent(new MouseEvent('mouseup'));
+      await nextTick();
+      return host!.querySelectorAll('.s-table-cell-range-selected').length;
+    };
+    expect(await clickCell()).toBe(1);
+    state.alias = false;
+    expect(await clickCell()).toBe(0);
+    state.alias = 'single';
+    expect(await clickCell()).toBe(1);
+    state.alias = undefined;
+    expect(await clickCell()).toBe(1);
+  });
+
   it('cell 模式框选联动选择列，范围内未选行选中、已选行取消', async () => {
     const selections: Array<Array<string | number>> = [];
     const mounted = mountSTable<Row>({
@@ -88,7 +151,7 @@ describe('cellRangeSelection', () => {
       rowKey: 'id',
       rowSelection: { type: 'checkbox' },
       defaultSelectedRowKeys: [2],
-      cellRangeSelection: {},
+      cellRangeSelection: { toggleRowSelection: true },
       onSelectChange: (keys: Array<string | number>) => selections.push(keys),
     } as never);
     app = mounted.app;

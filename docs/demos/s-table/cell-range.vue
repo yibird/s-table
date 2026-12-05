@@ -149,7 +149,7 @@ const formatRange = (range: STableCellRange | null): string => {
     :row-key="'id'"
     :row-selection="rowSelection5"
     v-model:selected-row-keys="selectedKeys5"
-    :cell-range-selection="true"
+    :cell-range-selection="{ toggleRowSelection: true }"
     @cell-range-change="handleCellRangeChange5"
   />
 </template>

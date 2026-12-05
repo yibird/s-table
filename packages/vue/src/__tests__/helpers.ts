@@ -1,7 +1,13 @@
 import { createApp, h, type App, type Component } from 'vue';
 import type { RowData } from '@tanstack/vue-table';
 import STable from '../STable.vue';
-import type { STableProps, STableSlots } from '../types';
+import type { STableEmits, STableProps, STableSlots } from '../types';
+
+type MountProps<TData extends RowData> = STableProps<TData> & { ref?: unknown } & {
+  [K in keyof STableEmits<TData> as `on${Capitalize<K>}`]?: (
+    ...args: STableEmits<TData>[K]
+  ) => void;
+};
 
 /**
  * 测试专用：类型安全地挂载 `STable`。
@@ -21,7 +27,7 @@ import type { STableProps, STableSlots } from '../types';
  * @returns `{ app, host }`：已挂载的应用实例与宿主 DOM 节点，测试结束需 `app.unmount()` + `host.remove()`。
  */
 export function mountSTable<TData extends RowData>(
-  props: (STableProps<TData> & { ref?: unknown }) | (() => STableProps<TData> & { ref?: unknown }),
+  props: MountProps<TData> | (() => MountProps<TData>),
   slots?: Partial<STableSlots<TData>>
 ): { app: App; host: HTMLElement } {
   const host = document.createElement('div');
