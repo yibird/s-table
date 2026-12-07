@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { nextTick, type App } from 'vue';
 import { mountSTable } from '../helpers';
 import type { STableColumn, STableInstance } from '../../types';
@@ -174,6 +174,54 @@ describe('框选键盘与多区间 API', () => {
     expect(document.activeElement).toBe(anchor);
   });
 
+  it('新拖拽框选在 mousedown 阶段即同步 DOM 焦点，松手落在表体外也不残留旧焦点', async () => {
+    await mount();
+    const oldCell = cellAt(0, 1);
+    const newStart = cellAt(1, 0);
+    const newEnd = cellAt(1, 1);
+
+    oldCell.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    oldCell.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await nextTick();
+    expect(document.activeElement).toBe(oldCell);
+
+    // 模拟在表体外松手（不触发 tbody click）：焦点仍应在 mousedown 时已切到新选区锚点。
+    newStart.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    newEnd.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+
+    expect(document.activeElement).toBe(newStart);
+  });
+
+  it('Shift+方向键扩展后再按方向键移动时 DOM 焦点与选区保持同步', async () => {
+    const instance = await mount();
+    const start = cellAt(0, 0);
+    mousedown(start);
+    await nextTick();
+    expect(document.activeElement).toBe(start);
+
+    start.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    await nextTick();
+    expect(instance.getCellRange()).toEqual({ startRow: 0, startCol: 0, endRow: 1, endCol: 0 });
+    expect(document.activeElement).toBe(start);
+
+    start.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+    );
+    await nextTick();
+    expect(instance.getCellRange()).toEqual({ startRow: 0, startCol: 1, endRow: 0, endCol: 1 });
+    expect(document.activeElement).toBe(cellAt(0, 1));
+  });
+
   it('Ctrl+Shift+方向键扩展到该方向最后一个单元格', async () => {
     const instance = await mount();
     mousedown(cellAt(0, 0));
@@ -216,6 +264,30 @@ describe('框选键盘与多区间 API', () => {
     expect(await instance.copyCellRange({ ranges: 'all', writeToClipboard: false })).toBe(
       '\r\n\r\n末项'
     );
+  });
+
+  it('async clipboard 拒绝写入时回退到同步复制', async () => {
+    const writeText = vi.fn(() => Promise.reject(new Error('denied')));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    const execCommand = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+    try {
+      const instance = await mount();
+      instance.setCellRange({ startRow: 0, startCol: 0, endRow: 0, endCol: 1 });
+      cellAt(0, 0).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true })
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(writeText).toHaveBeenCalledWith('1\ta');
+      expect(execCommand).toHaveBeenCalledWith('copy');
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+      Reflect.deleteProperty(document, 'execCommand');
+    }
   });
 
   it('formatRangeCellText 覆盖复制文本', async () => {

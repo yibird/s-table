@@ -124,6 +124,34 @@ export const useRowDrag = <TData extends RowData>({
     }
     return { data: next, found };
   };
+  /** 一次拖拽的稳定身份快照；drop 时按 ID 重新解析，避免等待期间行插入导致索引错位。 */
+  let dragSession: { sourceIds: readonly string[]; primaryId: string } | undefined;
+  let dragOverRowId: string | undefined;
+  /** 正在等待异步 beforeDrop 确认期间，阻止 dragend 提前清空拖拽态与视觉反馈。 */
+  let isConfirmingDrop = false;
+  let warnedTreeMultipleConflict = false;
+
+  const resolveDragRows = (sourceIds: readonly string[]) => {
+    const rows = getRows();
+    const indexById = new Map(rows.map((row, index) => [row.id, index] as const));
+    const resolved: Array<{ row: Row<TableFeatures, TData>; index: number }> = [];
+    for (const id of sourceIds) {
+      const index = indexById.get(id);
+      if (index === undefined) return undefined;
+      const row = rows[index];
+      if (!row) return undefined;
+      resolved.push({ row, index });
+    }
+    return { rows, indexById, resolved };
+  };
+
+  const canDragResolvedRows = (
+    resolved: Array<{ row: Row<TableFeatures, TData>; index: number }>
+  ) =>
+    resolved.every(
+      ({ row, index }) => config.value?.canDrag?.({ record: row.original, index }) !== false
+    );
+
   const {
     isDragging,
     dragFromIndex,
@@ -135,26 +163,27 @@ export const useRowDrag = <TData extends RowData>({
   } = useDrag({
     getItemCount: () => getRows().length,
     canMove: canReorder,
-    onMove: async ({ fromIndex, toIndex }) => {
-      const visibleRows = getRows();
+    onMove: async () => {
+      const session = dragSession;
+      if (!session || canReorder?.() === false) return;
+      // 起拖后允许数据在前方插入/删除；按稳定 row.id 在当前行模型中重新定位。
       const dataSourceSnapshot = getDataSource();
-      const fromRow = visibleRows[fromIndex];
-      const toRow = visibleRows[toIndex];
-      if (!fromRow || !toRow) return;
-      const draggedRows: Row<TableFeatures, TData>[] = [];
-      const fromIndices: number[] = [];
-      if (config.value?.multiple && fromRow.getIsSelected()) {
-        for (let index = 0; index < visibleRows.length; index++) {
-          const row = visibleRows[index]!;
-          if (!row.getIsSelected()) continue;
-          draggedRows.push(row);
-          fromIndices.push(index);
-        }
-      } else {
-        draggedRows.push(fromRow);
-        fromIndices.push(fromIndex);
-      }
-      if (draggedRows.includes(toRow)) return;
+      const resolved = resolveDragRows(session.sourceIds);
+      if (!resolved) return;
+      const { rows, indexById, resolved: dragged } = resolved;
+      // 等待异步确认前也可能发生权限变化，起拖集合中的任一行被拒绝则整块取消。
+      if (!canDragResolvedRows(dragged)) return;
+
+      const targetId = dragOverRowId;
+      const targetIndex = targetId ? indexById.get(targetId) : undefined;
+      if (targetIndex === undefined) return;
+      const toRow = rows[targetIndex];
+      if (!toRow || session.sourceIds.includes(toRow.id)) return;
+
+      const primary = dragged.find(({ row }) => row.id === session.primaryId);
+      if (!primary) return;
+      const draggedRows = dragged.map(({ row }) => row);
+      const fromIndices = dragged.map(({ index }) => index);
       const targetSet = new Set(draggedRows.map((row) => row.original));
       const removed = removeRecords(dataSourceSnapshot, targetSet);
       if (removed.removed.length === 0) return;
@@ -168,24 +197,23 @@ export const useRowDrag = <TData extends RowData>({
       const parentId = position === 'inside' ? toRow.id : toRow.parentId;
       const payload: STableRowOrderChangeEvent<TData> = {
         dataSource: inserted.data,
-        fromIndex,
-        toIndex,
+        fromIndex: primary.index,
+        toIndex: targetIndex,
         fromIndices,
         rowKeys: draggedRows.map((row) => decodeRowKey(row.id)),
         targetRowKey: decodeRowKey(toRow.id),
         targetParentKey: parentId ? decodeRowKey(parentId) : null,
         position,
       };
-      const beforeDrop = config.value?.beforeDrop ?? config.value?.rowDragEnd;
+
+      const beforeDrop = config.value?.beforeDrop;
       if (beforeDrop && (await beforeDrop(payload)) === false) return;
-      const latestRows = getRows();
-      if (
-        getDataSource() !== dataSourceSnapshot ||
-        latestRows[fromIndex]?.id !== fromRow.id ||
-        latestRows[toIndex]?.id !== toRow.id
-      ) {
-        return;
-      }
+
+      // await 期间可能启用排序、移除行或替换数据源；提交前按 ID 再次校验。
+      if (canReorder?.() === false || getDataSource() !== dataSourceSnapshot) return;
+      const latest = resolveDragRows(session.sourceIds);
+      if (!latest || !canDragResolvedRows(latest.resolved)) return;
+      if (!latest.indexById.has(toRow.id)) return;
       onRowOrderChange?.(payload);
     },
   });
@@ -230,13 +258,37 @@ export const useRowDrag = <TData extends RowData>({
     clearDragPreview?.();
     clearDropIndicator();
     const sourceIds = new Set<string>();
-    if (config.value?.multiple && fromRow?.getIsSelected()) {
-      for (const row of visibleRows) {
-        if (row.getIsSelected()) sourceIds.add(row.id);
+    const allowMultiple = config.value?.multiple === true && !tree?.value;
+    if (
+      config.value?.multiple &&
+      tree?.value &&
+      import.meta.env?.DEV &&
+      !warnedTreeMultipleConflict
+    ) {
+      warnedTreeMultipleConflict = true;
+      console.warn(
+        '[STable] `rowDrag.multiple` 与 `tree` 互斥：树形数据不支持多行块拖拽，已自动降级为单行拖拽。'
+      );
+    }
+    if (allowMultiple && fromRow?.getIsSelected()) {
+      for (let index = 0; index < visibleRows.length; index++) {
+        const row = visibleRows[index]!;
+        if (!row.getIsSelected()) continue;
+        // 多选块视为一个整体：任一行无拖拽权限时拒绝整块移动。
+        if (config.value?.canDrag?.({ record: row.original, index }) === false) {
+          event?.preventDefault();
+          return false;
+        }
+        sourceIds.add(row.id);
       }
     } else if (fromRow) {
       sourceIds.add(fromRow.id);
     }
+    dragSession = {
+      sourceIds: [...sourceIds],
+      primaryId: fromRow.id,
+    };
+    dragOverRowId = undefined;
     const source = (event?.target as Element | null)?.closest<HTMLElement>('.s-table-row');
     if (event?.dataTransfer && source) {
       event.dataTransfer.effectAllowed = 'move';
@@ -269,11 +321,13 @@ export const useRowDrag = <TData extends RowData>({
         ? dragSourceRowIds.value.has(overRowId)
         : dragSourceRowIds.value.has(getRows()[rowIndex]?.id ?? '');
     if (isOverSourceRow) {
+      dragOverRowId = undefined;
       clearDropIndicator();
       handleRowDragOverBase(-1, event);
       return;
     }
     if (rowElement) {
+      dragOverRowId = rowElement.dataset.rowId;
       const frame = Math.floor(event.timeStamp / (1000 / 60));
       if (rowElement !== cachedDragOverElement || frame !== cachedDragOverFrame) {
         cachedDragOverElement = rowElement;
@@ -291,30 +345,40 @@ export const useRowDrag = <TData extends RowData>({
             : 'after';
       showDropIndicator(rowElement, rect, currentDropPosition.value);
     } else {
+      dragOverRowId = undefined;
       clearDropIndicator();
     }
     handleRowDragOverBase(rowIndex, event);
   };
-  const handleRowDragEnd = () => {
+  const resetDragVisualState = () => {
     clearDragPreview?.();
     clearDragPreview = undefined;
     clearDropIndicator();
     resetDragOverRect();
     currentDropPosition.value = 'after';
     dragSourceRowIds.value = new Set();
+    dragSession = undefined;
+    dragOverRowId = undefined;
+  };
+
+  const handleRowDragEnd = () => {
+    clearDragPreview?.();
+    clearDragPreview = undefined;
+    // Drop 已进入异步 beforeDrop 确认：保持拖拽源高亮与指示线，等确认结束后统一复位。
+    if (isConfirmingDrop) return;
+    resetDragVisualState();
     handleRowDragEndBase();
   };
 
   /** Drop 后无论成功、拒绝还是数据过期，都清理本次拖拽块高亮。 */
   const handleRowDrop = async () => {
+    isConfirmingDrop = true;
     try {
       await handleRowDropBase();
     } finally {
-      clearDragPreview?.();
-      clearDragPreview = undefined;
-      clearDropIndicator();
-      resetDragOverRect();
-      dragSourceRowIds.value = new Set();
+      isConfirmingDrop = false;
+      resetDragVisualState();
+      handleRowDragEndBase();
     }
   };
 

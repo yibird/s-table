@@ -40,13 +40,8 @@ export interface STableRowDragConfig<TData extends RowData = RowData> {
    * @default undefined（不限制）
    */
   canDrag?: (context: STableRowDragStartContext<TData>) => boolean;
-  /** Drop 前同步或异步拦截。 */
+  /** Drop 前同步或异步拦截；返回 `false` 或 Promise resolve 为 `false` 时取消本次移动。 */
   beforeDrop?: (payload: STableRowOrderChangeEvent<TData>) => boolean | Promise<boolean>;
-  /**
-   * `beforeDrop` 的语义别名，对齐 Surely Vue 的命名。
-   * 返回 `false` 或 Promise resolve 为 `false` 时取消本次移动。
-   */
-  rowDragEnd?: (payload: STableRowOrderChangeEvent<TData>) => boolean | Promise<boolean>;
 }
 
 /** 行拖拽开始前的判定上下文。 */
@@ -198,16 +193,10 @@ export interface STableExpandable<TData extends RowData> {
    */
   columnWidth?: number;
   /**
-   * @description 是否固定展开列（兼容别名，优先使用 `expandFixed`）。
+   * @description 展开列固定位置；`true` 等价于 `'left'`，`false` 不固定。
    * @default true
    */
-  fixed?: boolean;
-  /**
-   * @description 展开列固定方向；`true` 等价于 `'left'`，`false` 不固定。
-   * 优先级高于 `fixed`。
-   * @default true
-   */
-  expandFixed?: boolean | 'left' | 'right';
+  fixed?: boolean | 'left' | 'right';
   /** 自定义展开图标。 */
   expandIcon?: (context: STableExpandIconContext<TData>) => VNodeChild;
   /**
@@ -283,31 +272,55 @@ export interface STableCellRange {
   endCol: number;
 }
 
+/** `#cellRangePopover` 弹出层定位方向。 */
+export type STableCellRangePopoverPlacement =
+  | 'top'
+  | 'top-start'
+  | 'top-end'
+  | 'bottom'
+  | 'bottom-start'
+  | 'bottom-end'
+  | 'left'
+  | 'right';
+
+/** `#cellRangePopover` 框选弹出层配置。 */
+export interface STableCellRangePopoverConfig {
+  /**
+   * @description 弹出层相对框选区域的优先定位方向（空间不足时自动翻转）。
+   * @default 'bottom-end'
+   */
+  placement?: STableCellRangePopoverPlacement;
+  /**
+   * @description 弹出层与框选区域之间的像素间距。
+   * @default 8
+   */
+  offset?: number;
+  /**
+   * @description 触发显示弹出层的最小选中业务单元格数量。
+   * @default 2
+   */
+  minCells?: number;
+}
+
 // 单元格框选配置
 export interface STableCellRangeSelection {
   /** 是否允许 Ctrl/Cmd 多区间选择。 @default true */
   multi?: boolean;
   /**
-   * @description 配置了 checkbox 选择列时有效。为 `true` 时框选覆盖行的选择状态同步取反。
-   * @default false
-   */
-  toggleRowSelection?: boolean;
-  /**
    * @description 自定义框选复制的文本。返回字符串时覆盖默认的制表符分隔格式。
    */
   formatRangeCellText?: (context: STableRangeCellTextContext) => string;
-}
-
-// 单元格合并属性
-export interface STableCellProps {
   /**
-   * @description 合并列数，0 表示隐藏该单元格。
-   * @default 1
+   * @description 框选结束时是否联动翻转覆盖行的 Checkbox 选中状态（仅 checkbox 模式生效：未选中 → 选中，已选中 → 取消选中）：
+   * - `'selectionColumn'`（默认）：仅当框选范围覆盖选择列（Checkbox 列）时翻转对应行；框选纯业务列与行选择互不干扰；
+   * - `true`：框选任意列均翻转覆盖行的选中状态；
+   * - `false`：关闭联动，框选任何列均不改变行选择状态。
+   * @default 'selectionColumn'
    */
-  colSpan?: number;
+  toggleRowSelection?: boolean | 'selectionColumn';
   /**
-   * @description 合并行数，0 表示隐藏该单元格。
-   * @default 1
+   * @description `#cellRangePopover` 框选弹出层配置（定位方向、间距与最小触发格数）。
+   * 仅在提供 `#cellRangePopover` 插槽时生效。
    */
-  rowSpan?: number;
+  popover?: STableCellRangePopoverConfig;
 }

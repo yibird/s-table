@@ -1,7 +1,6 @@
 import type { VNodeChild } from 'vue';
 import type { DeepKeys, RowData } from '@tanstack/table-core';
 import type {
-  STableCellProps,
   STableCellTooltipContext,
   STableFilterIconContext,
   STableHeaderMenuContext,
@@ -242,10 +241,6 @@ interface STableColumnBase<TData extends RowData = RowData, TValue = unknown> {
    */
   accessorKey?: STableAccessorKey<TData>;
   /**
-   * @description Ant Design 风格取值别名，等价于 `accessorKey`；同时提供时 `accessorKey` 优先。
-   */
-  dataIndex?: STableAccessorKey<TData>;
-  /**
    * @description 自定义取值函数。与 `accessorKey` 二选一。
    */
   accessorFn?: (record: TData, index: number) => TValue;
@@ -381,11 +376,6 @@ interface STableColumnBase<TData extends RowData = RowData, TValue = unknown> {
    */
   spanColumns?: STableSpanColumns<TData>;
   /**
-   * @description 设置单元格属性用于合并（colSpan / rowSpan）。
-   * 返回 `{ rowSpan: 0 }` 或 `{ colSpan: 0 }` 可隐藏该单元格。
-   */
-  onCell?: (record: TData, rowIndex: number) => STableCellProps;
-  /**
    * @description 允许单元格内容自动换行并按内容撑高（虚拟滚动下强制动态测量）。
    * 与 `ellipsis` 同时配置时省略优先。
    * @default false
@@ -452,18 +442,6 @@ export type STableAccessorKeyColumn<TData extends RowData, TValue = unknown> = S
   columns?: never;
 };
 
-/** Ant Design 风格 `dataIndex` 取值的列；语义等同 `accessorKey`，ID 默认由 dataIndex 推导。 */
-export type STableDataIndexColumn<TData extends RowData, TValue = unknown> = STableColumnCommon<
-  TData,
-  TValue
-> & {
-  id?: string;
-  dataIndex: STableAccessorKey<TData>;
-  accessorKey?: never;
-  accessorFn?: never;
-  columns?: never;
-};
-
 /** 通过函数取值的列；函数无法稳定推导 ID，因此 id 必填。 */
 export type STableAccessorFnColumn<TData extends RowData, TValue = unknown> = STableColumnCommon<
   TData,
@@ -471,7 +449,6 @@ export type STableAccessorFnColumn<TData extends RowData, TValue = unknown> = ST
 > & {
   id: string;
   accessorKey?: never;
-  dataIndex?: never;
   accessorFn: (record: TData, index: number) => TValue;
   columns?: never;
 };
@@ -483,7 +460,6 @@ export type STableDisplayColumn<TData extends RowData, TValue = unknown> = STabl
 > & {
   id: string;
   accessorKey?: never;
-  dataIndex?: never;
   accessorFn?: never;
   columns?: never;
 };
@@ -495,7 +471,6 @@ export type STableGroupColumn<TData extends RowData, TValue = unknown> = STableC
 > & {
   id: string;
   accessorKey?: never;
-  dataIndex?: never;
   accessorFn?: never;
   columns: STableAnyValueColumn<TData>[];
 };
@@ -503,7 +478,6 @@ export type STableGroupColumn<TData extends RowData, TValue = unknown> = STableC
 /** 公共列定义：非法的 accessor/display/group 组合会在编译期被拒绝。 */
 export type STableColumn<TData extends RowData = RowData, TValue = unknown> =
   | STableAccessorKeyColumn<TData, TValue>
-  | STableDataIndexColumn<TData, TValue>
   | STableAccessorFnColumn<TData, TValue>
   | STableDisplayColumn<TData, TValue>
   | STableGroupColumn<TData, TValue>;
@@ -518,5 +492,4 @@ export type STableColumns<TData extends RowData = RowData> = STableAnyValueColum
  */
 export type STableAccessorColumn<TData extends RowData, TValue = unknown> =
   | STableAccessorKeyColumn<TData, TValue>
-  | STableDataIndexColumn<TData, TValue>
   | STableAccessorFnColumn<TData, TValue>;

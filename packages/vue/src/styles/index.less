@@ -24,9 +24,17 @@
 @import '../ui/checkbox/styles.less';
 @import '../ui/input/styles.less';
 @import '../ui/pagination/styles.less';
+@import '../ui/popup/styles.less';
 @import '../ui/radio/styles.less';
 @import '../ui/select/styles.less';
 @import '../ui/wave.less';
+
+// ==================== 细雅滚动条（合并选择器，避免 mixin 多处展开冗余） ====================
+.s-table-container,
+.s-table-filter-dropdown-menu,
+.s-select-dropdown {
+  .s-thin-scrollbar();
+}
 
 // ==================== 无障碍：尊重减少动效偏好 ====================
 // :where() 保持零特异性，仅覆盖时长；!important 确保系统偏好优先于组件内联过渡。
@@ -38,6 +46,10 @@
     .s-table-search-dropdown,
     .s-table-selection-dropdown,
     .s-table-context-menu,
+    .s-table-cell-range-popover,
+    .s-table-cell-editor-error,
+    .s-table-tooltip,
+    .s-popup-content,
     .s-select-dropdown,
     .s-pagination,
     .s-pagination *

@@ -1,12 +1,15 @@
-import { computed, toRef } from 'vue';
+import { computed } from 'vue';
 import type { RowData } from '@tanstack/vue-table';
 import type { ShallowRef } from 'vue';
-import { isRowVirtualEnabled } from '../utils';
-import { useColumnVirtual, useScroll, useVirtual } from '../hooks';
-import type { BodyEditingApi, BodyVirtualApi } from '../types';
-import type { useCellRangeBridge } from './useCellRangeBridge';
+import {
+  useColumnVirtual,
+  useScroll,
+  useVirtual,
+  type STableCellRangeApi,
+  type STableModel,
+} from '../hooks';
+import type { BodyEditingApi, BodyEditorNavigateDirection, BodyVirtualApi } from '../types';
 import type { useDataState } from './useDataState';
-import type { useTableModel } from './useTableModel';
 import type { STableSetupContext } from './types';
 
 /**
@@ -17,18 +20,34 @@ import type { STableSetupContext } from './types';
 export const useView = <TData extends RowData>(
   context: STableSetupContext<TData>,
   dataState: ReturnType<typeof useDataState<TData>>,
-  tableModel: ReturnType<typeof useTableModel<TData>>,
-  cellRange: ReturnType<typeof useCellRangeBridge<TData>>,
+  tableModel: STableModel<TData>,
+  cellRange: STableCellRangeApi<TData>,
   options: {
     scrollContainerRef: Readonly<ShallowRef<HTMLElement | null>>;
     scrollBottomSentinelRef: Readonly<ShallowRef<HTMLElement | null>>;
+    onNavigateAfterCommit?: (
+      rowIndex: number,
+      columnId: string,
+      direction: BodyEditorNavigateDirection
+    ) => void;
   }
 ) => {
-  const { props, emit, virtual, preserveRow } = context;
-  const { editingState, setEditValue, commitEdit, cancelEdit, expandedRowKeys } = dataState;
-  const { table, centerRows, fixedColumnStyles, visibleLeafColumnById } = tableModel;
+  const { props, emit, virtual, preserveRow, scrollToBottomOffset, hasScrollToBottomListener } =
+    context;
+  const {
+    patchStore,
+    editingTarget,
+    getDraftValue,
+    getValidationError,
+    setEditValue,
+    commitEdit,
+    cancelEdit,
+    expandedRowKeys,
+  } = dataState;
+  const { table, centerRows, fixedColumnStyles, visibleLeafColumns, visibleLeafColumnById } =
+    tableModel;
   const { isCellRangeDragging, handleCellMouseEnter } = cellRange;
-  const { scrollContainerRef, scrollBottomSentinelRef } = options;
+  const { scrollContainerRef, scrollBottomSentinelRef, onNavigateAfterCommit } = options;
 
   const hasFixedColumns = computed(() => fixedColumnStyles.value.size > 0);
 
@@ -59,8 +78,11 @@ export const useView = <TData extends RowData>(
   const {
     virtualEnabled,
     virtualItems,
-    topSpacerHeight,
-    bottomSpacerHeight,
+    totalSize,
+    domTotalHeight,
+    fixedRowHeight,
+    getRowVisualTop,
+    getMeasuredMainHeight,
     measureElement,
     measureExpandedElement,
     scrollToIndex,
@@ -80,54 +102,98 @@ export const useView = <TData extends RowData>(
     ),
   });
 
+  // 纵向虚拟化激活时，通过单一 CSS 变量为 thead / tbody / tfoot 下发统一列宽轨道，
+  // 彻底脱离 HTML table-layout 重排，同时保证多级分组表头与固定列严格对齐。
+  const gridTemplateColumns = computed<string | undefined>(() => {
+    if (!virtualEnabled.value) return undefined;
+    const rendered = renderedColumns.value;
+    if (rendered.length > 0) {
+      const byId = visibleLeafColumnById.value;
+      const tracks: string[] = [];
+      for (let i = 0; i < rendered.length; i++) {
+        const entry = rendered[i]!;
+        tracks.push(
+          entry.type === 'spacer' ? `${entry.width}px` : `${byId.get(entry.id)?.size ?? 150}px`
+        );
+      }
+      return tracks.join(' ');
+    }
+    const cols = visibleLeafColumns.value;
+    if (cols.length === 0) return '1fr';
+    const fixedStyles = fixedColumnStyles.value;
+    const hasAutoColumn = cols.some((col) => !col.hasExplicitWidth);
+    return cols
+      .map((col) => {
+        if (!col.hasExplicitWidth) return 'minmax(100px, 1fr)';
+        if (hasAutoColumn || fixedStyles.has(col.id)) return `${col.size}px`;
+        return `minmax(${col.size}px, ${col.size}fr)`;
+      })
+      .join(' ');
+  });
+
   // Body 的虚拟 / 编辑能力按对象传递，减少顶层模板的 props 轰炸。
   const virtualApi = computed<BodyVirtualApi | undefined>(() =>
     virtualEnabled.value
       ? {
           enabled: true,
           items: virtualItems.value,
-          topSpacerHeight: topSpacerHeight.value,
-          bottomSpacerHeight: bottomSpacerHeight.value,
+          domTotalHeight: domTotalHeight.value,
+          totalSize: totalSize.value,
+          fixedRowHeight: fixedRowHeight.value,
+          getRowVisualTop,
+          getMeasuredMainHeight,
           measureElement,
           measureExpandedElement,
         }
       : undefined
   );
 
-  const editingApi = computed<BodyEditingApi>(() => ({
-    state: editingState.value,
+  const editingApi = computed<BodyEditingApi<TData>>(() => ({
+    target: editingTarget.value,
     commitOnBlur: props.editConfig?.commitOnBlur,
+    getDraftValue,
+    getValidationError,
+    getCellValue: patchStore.getCellValue,
+    isCellDirty: patchStore.isCellDirty,
+    getRowPatchRevision: patchStore.getRowRevision,
+    resolvePatchedRecord: patchStore.resolveRecord,
     onSetValue: setEditValue,
     onCommit: commitEdit,
     onCancel: cancelEdit,
+    onNavigateAfterCommit,
   }));
 
   // 使用事件监听器、触底插槽或显式阈值时才挂载哨兵。
-  const scrollToBottomOffset = toRef(() => {
-    const v = virtual.value;
-    if (isRowVirtualEnabled(v) && typeof v === 'object') return v.scrollToBottomOffset;
-    return undefined;
-  });
-
   const scrollToBottomEnabled = computed(
-    () =>
-      Boolean(props.onScrollToBottom || props.onScrollToBottomOnce) ||
-      scrollToBottomOffset.value !== undefined
+    () => hasScrollToBottomListener.value || scrollToBottomOffset.value !== undefined
   );
   // 统一滚动能力：框选边缘自动滚动、触底检测（IntersectionObserver 哨兵）和固定列阴影。
   const {
     isScrollToBottom,
     hasLeftShadow: hasFixedColumnLeftShadow,
     hasRightShadow: hasFixedColumnRightShadow,
-    scrollbarWidth: fixedColumnScrollbarWidth,
+    shadowInsets: fixedColumnShadowInsets,
   } = useScroll({
     scrollElementRef: scrollContainerRef,
     autoScroll: {
       active: isCellRangeDragging,
       onScrollTick: ({ x, y }) => {
-        const ownerDocument = scrollContainerRef.value?.ownerDocument;
-        if (!ownerDocument) return;
-        const el = ownerDocument.elementFromPoint(x, y);
+        const container = scrollContainerRef.value;
+        const ownerDocument = container?.ownerDocument;
+        if (!container || !ownerDocument) return;
+        // 指针拖出表格视口时把采样点收敛到可滚动表体边界内，保证自动滚动期间选区持续延展。
+        let targetX = x;
+        let targetY = y;
+        const rect = container.getBoundingClientRect();
+        if (rect.width > 2 && rect.height > 2) {
+          const headerHeight =
+            container.querySelector<HTMLElement>(':scope > table > thead')?.getBoundingClientRect()
+              .height ?? 0;
+          const minY = Math.min(rect.bottom - 1, rect.top + headerHeight + 1);
+          targetX = Math.min(rect.right - 1, Math.max(rect.left + 1, x));
+          targetY = Math.min(rect.bottom - 1, Math.max(minY, y));
+        }
+        const el = ownerDocument.elementFromPoint(targetX, targetY);
         const cell = el?.closest<HTMLElement>('td[data-row-id][data-column-id]');
         if (!cell) return;
         const rowId = cell.getAttribute('data-row-id');
@@ -143,17 +209,30 @@ export const useView = <TData extends RowData>(
       onScrollToBottom: () => emit('scrollToBottom'),
     },
     fixedColumnShadow: {
-      enabled: computed(() => !props.bordered && hasFixedColumns.value),
+      // bordered 与非 bordered 统一由滚动状态驱动阴影叠层，无横向滚动时不产生常驻灰影。
+      enabled: hasFixedColumns,
     },
   });
 
-  // 阴影只需要跟随固定区宽度定位，直接复用 TanStack 的固定区总尺寸，避免遍历行或单元格。
+  // 阴影跟随固定区宽度定位，同时扣除容器边框与滚动条占用，避免压盖横向滚动条或 1px 错位。
   const fixedColumnShadowStyles = computed(() => {
-    // 读取固定列样式 Map 建立响应式依赖，列宽或 pinning 改变时同步移动 overlay。
     const fixedColumnCount = fixedColumnStyles.value.size;
+    const startSize = fixedColumnCount > 0 ? table.getStartTotalSize() : 0;
+    const endSize = fixedColumnCount > 0 ? table.getEndTotalSize() : 0;
+    const insets = fixedColumnShadowInsets.value;
     return {
-      left: `${fixedColumnCount > 0 ? table.getStartTotalSize() : 0}px`,
-      right: `${fixedColumnCount > 0 ? table.getEndTotalSize() + fixedColumnScrollbarWidth.value : 0}px`,
+      hasStart: startSize > 0,
+      hasEnd: endSize > 0,
+      left: {
+        left: `${startSize + insets.left}px`,
+        top: `${insets.top}px`,
+        bottom: `${insets.bottom}px`,
+      },
+      right: {
+        right: `${endSize + insets.right}px`,
+        top: `${insets.top}px`,
+        bottom: `${insets.bottom}px`,
+      },
     };
   });
 
@@ -165,8 +244,8 @@ export const useView = <TData extends RowData>(
     scrollToColumn,
     virtualEnabled,
     virtualItems,
-    topSpacerHeight,
-    bottomSpacerHeight,
+    domTotalHeight,
+    gridTemplateColumns,
     measureElement,
     measureExpandedElement,
     scrollToIndex,

@@ -1,4 +1,4 @@
-﻿import { computed, watch, type Ref } from 'vue';
+import { computed, watch, type Ref } from 'vue';
 import type {
   Row,
   RowData,
@@ -8,7 +8,7 @@ import type {
   Updater,
 } from '@tanstack/vue-table';
 import { decodeRowKey, encodeRowKey, sameValues } from '../../utils';
-import { useModelState } from '../../hooks/common';
+import { useModelState } from '../common';
 import type { STablePinnedRowKeys, STableRowKey } from '../../types';
 
 type STableTanStackTable<TData extends RowData> = Table<TableFeatures, TData>;
@@ -22,7 +22,6 @@ type UseSTableRowPinningOptions<TData extends RowData> = {
   dataSource: Readonly<Ref<readonly TData[]>>;
   getTable: () => STableTanStackTable<TData> | undefined;
   onUpdatePinnedRowKeys: (keys: Required<STablePinnedRowKeys>) => void;
-  onPinnedRowsChange: (keys: Required<STablePinnedRowKeys>) => void;
 };
 
 const normalizePinningState = (
@@ -39,7 +38,6 @@ const normalizePinningState = (
     }
     return result;
   };
-  // 同一行冲突时 top 优先，确保一条记录最多渲染一次。
   return { top: normalize(state.top), bottom: normalize(state.bottom) };
 };
 
@@ -55,11 +53,7 @@ const toPublicKeys = (state: RowPinningState): Required<STablePinnedRowKeys> => 
 });
 
 /**
- * 行固定（row pinning）feature。
- *
- * 固定行的成员关系、`keepPinnedRows` 语义与三区域行来源（top/center/bottom）
- * 全部由 TanStack `rowPinningFeature` 托管；本模块只做公开 rowKey 与内部
- * row id 的双向映射，以及受控 / 非受控状态桥接。
+ * 行固定（row pinning）hook。
  */
 export const useRowPinning = <TData extends RowData>({
   pinnedRowKeys: controlledKeys,
@@ -67,10 +61,7 @@ export const useRowPinning = <TData extends RowData>({
   dataSource,
   getTable,
   onUpdatePinnedRowKeys,
-  onPinnedRowsChange,
 }: UseSTableRowPinningOptions<TData>) => {
-  // 先在公开 key 边界完成编码，让 useModelState 的 model 与内部状态保持同一类型；
-  // 避免 Hook 通过泛型强转掩盖 STablePinnedRowKeys 与 RowPinningState 的结构差异。
   const controlledState = computed<RowPinningState | undefined>(() => {
     const keys = controlledKeys.value;
     return keys === undefined ? undefined : toPinningState(keys);
@@ -84,7 +75,6 @@ export const useRowPinning = <TData extends RowData>({
     defaultValue: () => toPinningState(defaultPinnedRowKeys.value),
   });
 
-  // 内容比较后保留旧引用，避免受控对象每次渲染重建导致 TanStack 误判状态变化。
   let cachedState: RowPinningState = { top: [], bottom: [] };
   const rowPinningState = computed<RowPinningState>(() => {
     const next = rawState.value;
@@ -124,9 +114,7 @@ export const useRowPinning = <TData extends RowData>({
   const commitPinning = (next: RowPinningState) => {
     const normalized = normalizePinningState(next);
     if (!isControlled.value) internalState.value = normalized;
-    const publicKeys = toPublicKeys(normalized);
-    onUpdatePinnedRowKeys(publicKeys);
-    onPinnedRowsChange(publicKeys);
+    onUpdatePinnedRowKeys(toPublicKeys(normalized));
   };
 
   const onRowPinningChange = (updater: Updater<RowPinningState>) => {
@@ -134,10 +122,8 @@ export const useRowPinning = <TData extends RowData>({
     commitPinning(next);
   };
 
-  /** 固定 / 取消固定指定行；`false` 表示取消固定。 */
   const pinRow = (key: STableRowKey, position: 'top' | 'bottom' | false): boolean => {
-    const table = getTable();
-    const row = table?.getCoreRowModel().rowsById[encodeRowKey(key)];
+    const row = getTable()?.getCoreRowModel().rowsById[encodeRowKey(key)];
     if (!row) return false;
     (row as Row<TableFeatures, TData> & { pin: (p: 'top' | 'bottom' | false) => void }).pin(
       position

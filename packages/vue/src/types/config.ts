@@ -64,14 +64,7 @@ export interface STableFilterOption {
 }
 
 // 过滤器模式
-export type STableFilterMode =
-  | 'checkbox'
-  /**
-   * @deprecated 与 `filterMode: 'checkbox'` + `filterMultiple: false` 的结构和行为一致，
-   * 请改用后者。
-   */
-  | 'menu'
-  | 'custom';
+export type STableFilterMode = 'checkbox' | 'custom';
 export type STableFilterValue = string | number | boolean;
 
 /**
@@ -157,27 +150,38 @@ export interface STableVirtualProps<TData extends RowData = RowData> {
    */
   rowHeight?: number | ((record: TData, index: number) => number | undefined);
   /**
-   * @description 可视区域外额外渲染的行数（上下各 N 行）。
-   * 值越大，快速滚动时越不容易出现白屏，但初始渲染的 DOM 节点越多。
-   * 固定行高模式下渲染成本低，可适当调大（如 20~30）以进一步减少快速滚动白屏。
-   * @default 15
+   * @description 可视区域外额外渲染的缓冲项数。
+   * - 数字：同时作用于纵向行与横向列（各自按上限收敛）；
+   * - 对象 `{ x, y }`：分别控制横向列与纵向行缓冲区。
+   * @default { y: 15, x: 3 }
    */
-  overscan?: number;
-  /**
-   * @description 滚动触底阈值（px）。当滚动容器底部距离可视区域小于该值时触发 `scrollToBottom` 事件。
-   * 设置为 `0` 表示只有完全滚动到底部才触发。
-   * @default 50
-   */
-  scrollToBottomOffset?: number;
-  /** 横向视口外额外渲染的中心列数。 */
-  columnOverscan?: number;
-  /**
-   * @description 统一 buffer 配置；优先于 `overscan` / `columnOverscan`。
-   * 数字同时作用于横纵方向，对象可分别配置。
-   */
-  buffer?: number | { x?: number; y?: number };
+  overscan?: number | { x?: number; y?: number };
   /** 未显式设置列宽时使用的预估宽度（px）。 */
   columnEstimateSize?: number;
+}
+
+/** 高级性能与响应式逃生舱配置。 */
+export interface STablePerformanceConfig {
+  /**
+   * @description 对 dataSource 做深度监听，原地修改嵌套字段也会触发更新。
+   * @default false
+   */
+  deepWatchDataSource?: boolean;
+  /**
+   * @description 对 columns 做深度监听，原地修改嵌套配置也会触发重新归一化。
+   * @default false
+   */
+  deepWatchColumns?: boolean;
+  /**
+   * @description 渲染缓存忽略行索引与列 token；仅适用于纯渲染函数。
+   * @default false
+   */
+  ignoreCellKey?: boolean;
+  /**
+   * @description 虚拟滚动按 row.id 保留已测量行高，数据刷新/重排后减少跳动。
+   * @default false
+   */
+  preserveRow?: boolean;
 }
 
 /** 树形数据配置。树节点与详情展开共用 `expandedRowKeys` 状态。 */

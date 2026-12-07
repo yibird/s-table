@@ -92,15 +92,43 @@ const contextMenuScope: STableContextMenuSlotContext<User> = {
 type HasTableFeaturesProp = 'tableFeatures' extends keyof STableProps<User> ? true : false;
 const hasTableFeaturesProp: HasTableFeaturesProp = false;
 type HasLegacyProps = Extract<
-  'childrenColumnName' | 'indentSize' | 'rowDraggable' | 'rowDragAnimation',
+  | 'childrenColumnName'
+  | 'indentSize'
+  | 'rowDraggable'
+  | 'rowDragAnimation'
+  | 'rangeSelection'
+  | 'onScrollToBottom'
+  | 'onScrollToBottomOnce'
+  | 'deepWatchDataSource'
+  | 'deepWatchColumns'
+  | 'ignoreCellKey'
+  | 'preserveRow'
+  | 'allowUnsafeFullRender',
   keyof STableProps<User>
 >;
 const removedLegacyProps: HasLegacyProps extends never ? true : false = true;
 type HasLegacyMethods = Extract<
-  'clearAllSelection' | 'copySelectedRange' | 'openEditor' | 'ensureRowVisible',
+  | 'clearAllSelection'
+  | 'copySelectedRange'
+  | 'openEditor'
+  | 'ensureRowVisible'
+  | 'getSearch'
+  | 'getColumnWidth'
+  | 'setColumnSizing',
   keyof STableInstance<User>
 >;
 const removedLegacyMethods: HasLegacyMethods extends never ? true : false = true;
+type HasLegacyEmits = Extract<
+  | 'groupByChange'
+  | 'pinnedRowsChange'
+  | 'rowMouseenter'
+  | 'rowMouseleave'
+  | 'cellMouseenter'
+  | 'cellMouseleave'
+  | 'cellKeydown',
+  keyof STableEmits<User>
+>;
+const removedLegacyEmits: HasLegacyEmits extends never ? true : false = true;
 // 框选兼容别名已移除；仅保留 getCellRange / clearCellRange。
 type HasRangeCompatibilityMethods =
   Extract<'getSelectedRange' | 'clearAllSelectedRange', keyof STableInstance<User>> extends never
@@ -135,6 +163,14 @@ const departmentCell = column.accessor('profile.department', {
 // @ts-expect-error nested accessor paths must exist on User.
 const invalidNestedColumn = column.accessor('profile.missing', { header: 'Missing' });
 
+const verifyPatchStoreApi = (instance: STableInstance<User>) => {
+  const dirty = instance.getDirtyChanges();
+  const applied: number = instance.applyCellPatches([{ rowKey: 1, values: { score: 100 } }]);
+  instance.clearDirtyChanges([1]);
+  instance.clearDirtyChanges();
+  return [dirty[0]?.nextRecord.name, applied];
+};
+
 defineExpose({
   propsContract,
   sortChangePayload,
@@ -156,8 +192,10 @@ defineExpose({
   hasTableFeaturesProp,
   removedLegacyProps,
   removedLegacyMethods,
+  removedLegacyEmits,
   removedRangeCompatibilityMethods,
   removedPluginApi,
+  verifyPatchStoreApi,
 });
 
 const acceptUser = (user: User) => user.name;

@@ -907,9 +907,9 @@ describe('树形 children 更新与数据替换', () => {
 // ==================== 导出边界 ====================
 
 describe('导出边界', () => {
-  it('隐藏列被排除，dataIndex 与 accessorFn 均能取值', async () => {
+  it('隐藏列被排除，accessorKey 与 accessorFn 均能取值', async () => {
     const columns: STableColumn<Row>[] = [
-      { id: 'id', dataIndex: 'id', header: 'ID' },
+      { id: 'id', accessorKey: 'id', header: 'ID' },
       { id: 'name', accessorKey: 'name', header: 'Name', hidden: true },
       {
         id: 'double',
@@ -1044,8 +1044,8 @@ describe('导出边界', () => {
 
     expect(instance!.exportCsv({ bom: false, dataSource: 'selected' })).toBe('ID,Name');
 
-    instance!.toggleRowSelection(data[0]!, true);
-    instance!.toggleRowSelection(data[2]!, true);
+    instance!.toggleRowSelection(1, true);
+    instance!.toggleRowSelection(3, true);
     await nextTick();
     expect(instance!.exportCsv({ bom: false, dataSource: 'selected' })).toBe(
       'ID,Name\r\n1,a\r\n3,c'

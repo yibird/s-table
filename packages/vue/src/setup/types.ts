@@ -52,8 +52,12 @@ export type STableSetupContext<TData extends RowData> = Omit<
   STablePropRefs<TData>,
   'cellRangeSelection'
 > & {
-  /** 归一化后的单元格框选配置。 */
+  /** 归一化后的单元格框选配置（若与整行拖拽冲突则自动禁用为 undefined）。 */
   cellRangeSelection: ComputedRef<STableCellRangeSelection | undefined>;
+  /** 是否存在 `@scroll-to-bottom`（含 `.once`）监听器。 */
+  hasScrollToBottomListener: Readonly<Ref<boolean>>;
+  /** 虚拟滚动按 row.id 保留已测量行高（来自 `performance.preserveRow`）。 */
+  preserveRow: Readonly<Ref<boolean | undefined>>;
   /** 原始 props（withDefaults 后的只读对象）。 */
   props: Readonly<STableProps<TData>>;
   /** 组件事件派发器。 */

@@ -214,7 +214,7 @@ const handleRowEditCommit = (editing: { rowKey: string | number }) => {
       :row-selection="{ type: 'checkbox' }"
       :selected-row-keys="groupedSelectedKeys"
       @update:selected-row-keys="groupedSelectedKeys = $event"
-      @group-by-change="groupEvent = $event.join(',')"
+      @update:group-by="groupEvent = $event.join(',')"
     />
   </section>
 

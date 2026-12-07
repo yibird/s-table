@@ -32,14 +32,17 @@
   &-dot {
     position: relative;
     border-radius: 50%;
-    background-color: var(--s-color-loading-track);
+    background-color: var(
+      --s-color-loading-track,
+      color-mix(in srgb, var(--_s-primary-text) var(--s-loading-track-opacity), transparent)
+    );
 
     &::after {
       content: '';
       position: absolute;
       inset: 0;
       border-radius: inherit;
-      background-color: var(--s-color-loading-active, var(--s-primary-color, #1677ff));
+      background-color: var(--s-color-loading-active, var(--_s-primary-text));
       animation: s-table-loading-dot-pulse 1.4s ease-in-out infinite;
     }
 

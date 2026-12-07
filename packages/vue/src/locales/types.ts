@@ -49,6 +49,7 @@ export interface STableLocale {
     searchColumn: string;
     clearSearch: string;
     contextMenu: string;
+    cellRangePopover: string;
     expandTrigger: string;
     selectionDropdown: string;
     columnMenu: string;

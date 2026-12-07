@@ -1,11 +1,20 @@
-import { computed, watch, type Ref } from 'vue';
-import { useVirtualizer, type VirtualItem } from '@tanstack/vue-virtual';
+import { computed, shallowRef, watch, type Ref } from 'vue';
+import {
+  elementScroll,
+  observeElementOffset,
+  useVirtualizer,
+  type Range,
+  type VirtualItem,
+  type Virtualizer,
+} from '@tanstack/vue-virtual';
 import type { Row, RowData, TableFeatures } from '@tanstack/vue-table';
 import {
+  computeDirectionalVirtualRange,
   resolveEstimateSize,
   resolveFixedRowHeight,
   resolveOverscan,
   resolveSpacerHeights,
+  resolveVirtualScrollScale,
 } from '@zchengfeng/s-table-core';
 import type { STableRowKey, STableVirtualProps } from '../../types';
 import { isRowVirtualEnabled } from '../../utils';
@@ -34,10 +43,7 @@ type UseSTableVirtualOptions<TData extends RowData> = {
  */
 function resolveVirtualConfig<TData extends RowData>(
   virtual: boolean | STableVirtualProps<TData> | undefined
-): Pick<
-  STableVirtualProps<TData>,
-  'estimateSize' | 'rowHeight' | 'overscan' | 'scrollToBottomOffset' | 'buffer'
-> | null {
+): Pick<STableVirtualProps<TData>, 'estimateSize' | 'rowHeight' | 'overscan'> | null {
   if (virtual === true) return {};
   if (isRowVirtualEnabled(virtual) && typeof virtual === 'object') return virtual;
   return null;
@@ -84,12 +90,10 @@ export const useVirtual = <TData extends RowData>({
   const virtualConfig = computed(() => resolveVirtualConfig(virtual.value));
   const virtualEnabled = computed(() => virtualConfig.value !== null);
 
-  // overscan 上限 clamp 为 100，防止过大值导致渲染项爆炸；buffer 优先于旧字段。
+  // overscan 上限 clamp 为 100，防止过大值导致渲染项爆炸。
   const overscan = computed(() => {
-    const buffer = virtualConfig.value?.buffer;
-    return resolveOverscan(
-      typeof buffer === 'number' ? buffer : (buffer?.y ?? virtualConfig.value?.overscan)
-    );
+    const configured = virtualConfig.value?.overscan;
+    return resolveOverscan(typeof configured === 'number' ? configured : configured?.y);
   });
 
   // 固定行高（用户显式配置）。设置后进入「固定行高」快路径。
@@ -148,9 +152,79 @@ export const useVirtual = <TData extends RowData>({
     }
     return estimateSize.value;
   };
+  /** 已展开主行的实测高度（仅记录展开行，供虚拟模式定位紧邻的展开详情行）。 */
+  const measuredMainHeights = shallowRef(new Map<string, number>());
+  /** 仅在触发超长高度缩放（>10M px）时同步 DOM 滚动位置，普通规模零开销。 */
+  const scaledDomScrollTop = shallowRef(0);
+  let virtualizerReady = false;
+
+  const getCurrentScale = (instance?: Virtualizer<HTMLElement, Element>) => {
+    const currentTotal = instance ? instance.getTotalSize() : 0;
+    const viewportHeight =
+      instance?.scrollRect?.height ?? scrollElementRef.value?.clientHeight ?? 0;
+    return resolveVirtualScrollScale(currentTotal, viewportHeight);
+  };
+
+  /** 包装 TanStack 滚动监听：超长列表自动将 DOM scrollTop 线性映射到逻辑偏移。 */
+  const observeScaledElementOffset = (
+    instance: Virtualizer<HTMLElement, Element>,
+    cb: (offset: number, isScrolling: boolean) => void
+  ) =>
+    observeElementOffset(instance, (domOffset, isScrolling) => {
+      const scale = getCurrentScale(instance);
+      if (scale.isScaled) {
+        scaledDomScrollTop.value = domOffset;
+        cb(scale.toVirtualOffset(domOffset), isScrolling);
+        return;
+      }
+      cb(domOffset, isScrolling);
+    });
+
+  /** 包装 TanStack 编程滚动：逻辑目标偏移自动映射回 DOM scrollTop。 */
+  const scaledElementScroll = (
+    offset: number,
+    options: { adjustments?: number; behavior?: ScrollBehavior },
+    instance: Virtualizer<HTMLElement, Element>
+  ) => {
+    const scale = getCurrentScale(instance);
+    if (!scale.isScaled) {
+      elementScroll(offset, options, instance);
+      return;
+    }
+    const domTarget = scale.toDomOffset(offset + (options.adjustments ?? 0));
+    scaledDomScrollTop.value = domTarget;
+    elementScroll(domTarget, { adjustments: 0, behavior: options.behavior }, instance);
+  };
+
+  /** 方向自适应虚拟范围提取器：快速滚动时向滚动方向倾斜缓冲，减少白屏。 */
+  const directionalRangeExtractor = (range: Range): number[] => {
+    const instance = virtualizerReady ? virtualizer.value : undefined;
+    return computeDirectionalVirtualRange(
+      range,
+      instance?.scrollDirection ?? null,
+      instance?.isScrolling ?? false
+    );
+  };
+
   // 逻辑行块高度：主行 + 展开兄弟行。与返回给 Body 的 measureElement（DOM 注册入口）不同。
   const measureElementBlock = (element: Element, entry: ResizeObserverEntry | undefined) => {
+    const mainEl = element as HTMLElement;
+    const next = mainEl.nextElementSibling as HTMLElement | null;
+    const isExpanded = next?.classList.contains('s-table-expanded-row') === true;
     const height = measureVirtualRowBlock(element, entry, fixedRowHeight.value);
+    if (isExpanded) {
+      const rowId = mainEl.getAttribute('data-row-id');
+      if (rowId) {
+        const box = entry?.borderBoxSize?.[0];
+        const mainHeight =
+          fixedRowHeight.value ?? (box ? Math.round(box.blockSize) : mainEl.offsetHeight);
+        if (mainHeight > 0 && measuredMainHeights.value.get(rowId) !== mainHeight) {
+          const nextMap = new Map(measuredMainHeights.value);
+          nextMap.set(rowId, mainHeight);
+          measuredMainHeights.value = nextMap;
+        }
+      }
+    }
     if (preserveRow?.value) {
       const index = Number(element.getAttribute('data-index'));
       const row = Number.isFinite(index) ? rows.value[index] : undefined;
@@ -179,6 +253,9 @@ export const useVirtual = <TData extends RowData>({
     getScrollElement,
     estimateSize: estimateItemSize,
     overscan: overscan.value,
+    rangeExtractor: directionalRangeExtractor,
+    observeElementOffset: observeScaledElementOffset,
+    scrollToFn: scaledElementScroll,
     // TanStack Virtual 官方已提供观察器合帧；开启后测量与虚拟器布局更新都在下一帧执行，
     // 避免 ResizeObserver 回调内同步 resizeItem 触发浏览器的 loop 警告。
     useAnimationFrameWithResizeObserver: true,
@@ -190,6 +267,7 @@ export const useVirtual = <TData extends RowData>({
   }));
 
   const virtualizer = useVirtualizer(virtualizerOptions);
+  virtualizerReady = true;
 
   // ==================== 派生计算属性 ====================
 
@@ -202,6 +280,28 @@ export const useVirtual = <TData extends RowData>({
     if (!virtualEnabled.value) return 0;
     return virtualizer.value.getTotalSize();
   });
+
+  const scrollScale = computed(() =>
+    resolveVirtualScrollScale(
+      totalSize.value,
+      virtualizer.value.scrollRect?.height ?? scrollElementRef.value?.clientHeight ?? 0
+    )
+  );
+
+  const domTotalHeight = computed<number>(() => scrollScale.value.domTotalHeight);
+
+  const getRowVisualTop = (itemStart: number): number => {
+    const scale = scrollScale.value;
+    if (!scale.isScaled) return itemStart;
+    return scale.toRowVisualTop(
+      itemStart,
+      scaledDomScrollTop.value,
+      virtualizer.value.scrollOffset ?? 0
+    );
+  };
+
+  const getMeasuredMainHeight = (rowId: string, fallback: number): number =>
+    measuredMainHeights.value.get(rowId) ?? fixedRowHeight.value ?? fallback;
 
   const spacerHeights = computed(() => resolveSpacerHeights(virtualItems.value, totalSize.value));
   const topSpacerHeight = computed(() => spacerHeights.value.top);
@@ -260,6 +360,19 @@ export const useVirtual = <TData extends RowData>({
   /** 将指定索引的行滚动到可视区域顶部。 */
   const scrollToIndex = (index: number) => {
     if (virtualEnabled.value) {
+      const scale = scrollScale.value;
+      if (scale.isScaled) {
+        const scrollElement = scrollElementRef.value;
+        const clampedIndex = Math.max(0, Math.min(index, rows.value.length - 1));
+        const item = virtualizer.value.measurementsCache[clampedIndex];
+        if (scrollElement && item) {
+          const domTarget = scale.toDomOffset(item.start);
+          scaledDomScrollTop.value = domTarget;
+          scrollElement.scrollTo?.({ top: domTarget, behavior: 'auto' });
+          if (scrollElement.scrollTop !== domTarget) scrollElement.scrollTop = domTarget;
+          return;
+        }
+      }
       virtualizer.value.scrollToIndex(index, { align: 'start' });
       return;
     }
@@ -269,6 +382,7 @@ export const useVirtual = <TData extends RowData>({
   /** 滚动到列表顶部。 */
   const scrollToTop = () => {
     if (virtualEnabled.value) {
+      scaledDomScrollTop.value = 0;
       virtualizer.value.scrollToOffset(0);
       return;
     }
@@ -279,6 +393,17 @@ export const useVirtual = <TData extends RowData>({
   /** 滚动到列表末尾。 */
   const scrollToEnd = () => {
     if (virtualEnabled.value) {
+      const scale = scrollScale.value;
+      if (scale.isScaled) {
+        const scrollElement = scrollElementRef.value;
+        if (scrollElement) {
+          const domTarget = scale.maxDomScroll;
+          scaledDomScrollTop.value = domTarget;
+          scrollElement.scrollTo?.({ top: domTarget, behavior: 'auto' });
+          if (scrollElement.scrollTop !== domTarget) scrollElement.scrollTop = domTarget;
+          return;
+        }
+      }
       virtualizer.value.scrollToEnd();
       return;
     }
@@ -295,6 +420,10 @@ export const useVirtual = <TData extends RowData>({
     virtualEnabled,
     virtualItems,
     totalSize,
+    domTotalHeight,
+    fixedRowHeight,
+    getRowVisualTop,
+    getMeasuredMainHeight,
     topSpacerHeight,
     bottomSpacerHeight,
     measureElement,

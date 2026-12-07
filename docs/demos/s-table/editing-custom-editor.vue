@@ -112,7 +112,8 @@ const onStatusChange = (
 .demo-editor {
   display: grid;
   gap: 6px;
-  min-width: 160px;
+  width: 100%;
+  min-width: 0;
 }
 
 .demo-editor select,

@@ -8,6 +8,7 @@ import STable, {
   type STableColumnResizeEvent,
   type STableExpandable,
   type STableInstance,
+  type STableRowKey,
   type STableRowSelection,
 } from '../../../../packages/vue/src';
 
@@ -197,6 +198,21 @@ const dragRangeMode = ref<'off' | 'cell'>('off');
 const treeDragRange = ref<STableCellRange | null>(null);
 const treeDrop = ref('idle');
 const treeDragRef = ref<STableInstance<TreeRow> | null>(null);
+const rangeToggleSelectedKeys = ref<STableRowKey[]>([]);
+const copyPasteRows = shallowRef<Person[]>(baseRows.map((row) => ({ ...row })));
+const copyPasteColumns: STableColumn<Person>[] = [
+  { id: 'id', accessorKey: 'id', header: 'ID', width: 70 },
+  { id: 'name', accessorKey: 'name', header: 'Name', width: 140, editable: true },
+  { id: 'department', accessorKey: 'department', header: 'Department', width: 140, editable: true },
+  {
+    id: 'score',
+    accessorKey: 'score',
+    header: 'Score',
+    width: 90,
+    editable: true,
+    editor: 'number',
+  },
+];
 </script>
 
 <template>
@@ -395,5 +411,56 @@ const treeDragRef = ref<STableInstance<TreeRow> | null>(null);
         <span :data-testid="`multi-drag-${record.id}`">drag</span>
       </template>
     </STable>
+
+    <div data-testid="range-row-toggle-table" style="margin-top: 16px">
+      <output class="fixture-status" data-testid="range-toggle-selected">
+        {{ rangeToggleSelectedKeys.join(',') }}
+      </output>
+      <STable
+        bordered
+        row-key="id"
+        :columns="rangeColumns"
+        :data-source="baseRows"
+        :row-selection="{ type: 'checkbox' }"
+        :cell-range-selection="true"
+        v-model:selected-row-keys="rangeToggleSelectedKeys"
+      />
+    </div>
+
+    <div data-testid="range-popover-table" style="margin-top: 16px">
+      <STable
+        bordered
+        row-key="id"
+        :columns="rangeColumns"
+        :data-source="baseRows"
+        :cell-range-selection="{ popover: { placement: 'bottom-end', minCells: 2 } }"
+      >
+        <template #cellRangePopover="scope">
+          <div data-testid="cell-range-popover-content">
+            <span data-testid="range-popover-summary">
+              count={{ scope.cells.length }},sum={{
+                scope.cells.reduce((acc, c) => acc + Number(c.value || 0), 0)
+              }},avg={{
+                scope.cells.reduce((acc, c) => acc + Number(c.value || 0), 0) / scope.cells.length
+              }}
+            </span>
+            <button type="button" data-testid="range-popover-close" @click="scope.close()">
+              Close
+            </button>
+          </div>
+        </template>
+      </STable>
+    </div>
+
+    <div data-testid="row-copy-paste-table" style="margin-top: 16px">
+      <STable
+        v-model:data-source="copyPasteRows"
+        bordered
+        seq
+        row-key="id"
+        :columns="copyPasteColumns"
+        :cell-range-selection="true"
+      />
+    </div>
   </section>
 </template>

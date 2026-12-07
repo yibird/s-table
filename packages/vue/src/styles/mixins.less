@@ -2,22 +2,22 @@
 
 /// 标准焦点环：用于控件、菜单项与可交互触发器。
 .s-focus-ring() {
-  outline: var(--s-focus-ring-width) solid var(--s-primary-color);
+  outline: var(--s-focus-ring-width) solid var(--_s-primary-text);
   outline-offset: var(--s-focus-ring-offset);
 }
 
 /// 单元格内焦点环：使用 inset 阴影，避免与固定列/框选阴影冲突。
 .s-focus-ring-inset() {
   outline: none;
-  box-shadow: inset 0 0 0 var(--s-focus-ring-width) var(--s-primary-color);
+  box-shadow: inset 0 0 0 var(--s-focus-ring-width) var(--_s-primary-text);
 }
 
-/// 浮层表面：统一背景、边框、圆角与抬升阴影。
+/// 浮层表面：统一抬升背景、边框、圆角与阴影（明暗双主题与表体自然分离）。
 .s-popover-surface() {
-  border: 1px solid var(--s-color-border);
+  border: 1px solid var(--s-color-border-elevated);
   border-radius: var(--s-radius-lg);
-  background: var(--s-color-bg-cell);
-  box-shadow: var(--s-shadow-elevated);
+  background: var(--s-color-bg-elevated);
+  box-shadow: var(--s-shadow-dropdown);
 }
 
 /// 菜单项：统一内边距、圆角与 hover 过渡。
@@ -28,6 +28,34 @@
   transition:
     background-color var(--s-duration-fast) var(--s-ease-out),
     color var(--s-duration-fast) var(--s-ease-out);
+}
+
+/// 细雅滚动条：同时覆盖 Firefox 标准属性与 WebKit / Blink 伪元素。
+.s-thin-scrollbar() {
+  scrollbar-width: thin;
+  scrollbar-color: var(--s-color-scrollbar-thumb) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background-color: var(--s-color-scrollbar-thumb);
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: var(--s-color-scrollbar-thumb-hover);
+  }
+
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 /// 单元格尺寸 / 背景过渡：不包含 border-color，避免列显隐时深色边框闪动。

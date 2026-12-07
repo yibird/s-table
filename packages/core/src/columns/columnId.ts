@@ -7,10 +7,8 @@
 export const resolveColumnId = (column: {
   id?: string;
   accessorKey?: string;
-  dataIndex?: string;
 }): string | undefined => {
   if (typeof column.id === 'string') return column.id;
-  const accessor = column.accessorKey ?? column.dataIndex;
-  if (typeof accessor === 'string') return accessor.replaceAll('.', '_');
+  if (typeof column.accessorKey === 'string') return column.accessorKey.replaceAll('.', '_');
   return undefined;
 };

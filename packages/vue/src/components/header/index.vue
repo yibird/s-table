@@ -1,6 +1,7 @@
 <template>
   <thead
     ref="theadRef"
+    :role="virtualY ? 'rowgroup' : undefined"
     :class="['s-table-header', presentation.classes?.header]"
     :style="presentation.styles?.header"
     @pointerdown.capture="rememberDragOrigin"
@@ -11,7 +12,7 @@
     @dragstart.capture="handleNativeDragStart"
     @dragend="clearDragOrigin"
   >
-    <tr v-for="(row, rowIndex) in renderRows" :key="rowIndex">
+    <tr v-for="(row, rowIndex) in renderRows" :key="rowIndex" :role="virtualY ? 'row' : undefined">
       <template v-for="cell in row" :key="cell.key">
         <th
           v-if="cell.type === 'spacer'"
@@ -30,6 +31,7 @@
           :show-resizer="cell.showResizer"
           :is-last-column="cell.isLastColumn"
           :user-column-index="getUserColumnIndex(cell.header.column.id)"
+          :virtual-y="virtualY"
           @column-drag-start="handleCellDragStart"
           @column-drag-over="handleCellDragOver"
           @column-drag-end="ctx.onColumnDragEnd?.()"
@@ -59,10 +61,13 @@ const props = withDefaults(
   defineProps<{
     headerGroups?: HeaderGroup<TableFeatures, TData>[];
     renderedColumns?: STableRenderedColumn[];
+    /** 纵向虚拟化激活标记：用于在 CSS Grid 布局下显式保留表头无障碍 role。 */
+    virtualY?: boolean;
   }>(),
   {
     headerGroups: () => [],
     renderedColumns: () => [],
+    virtualY: false,
   }
 );
 defineSlots<Pick<STableSlots<TData>, 'filterPanel'>>();

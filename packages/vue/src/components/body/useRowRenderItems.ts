@@ -1,9 +1,9 @@
 import { computed, type CSSProperties } from 'vue';
 import type { Row, RowData, TableFeatures } from '@tanstack/vue-table';
-import type { STableEditingState } from '../../types';
+import { createVirtualRowPool } from '@zchengfeng/s-table-core';
+import type { BodyEditingApi, BodyEditingTarget, BodyVirtualApi, STableRowKey } from '../../types';
 import { decodeRowKey } from '../../utils';
 import { splitTableAttrs, type SplitTableAttrs } from '../../utils/mergeTableAttrs';
-import type { BodyEditingApi, BodyVirtualApi } from '../../types';
 
 // 行状态位掩码：一次计算选中 / 展开 / 拖拽 / 分组状态供模板复用。
 export const ROW_FLAG_SELECTED = 1;
@@ -14,20 +14,22 @@ export const ROW_FLAG_GROUPED = 1 << 4;
 
 /** 统一渲染项（虚拟/非虚拟模式） */
 export type RenderItem<TData extends RowData> = {
-  /** v-for key；virtual-core 的 Key 联合含 bigint，这里统一收敛为字符串（getItemKey 返回 row.id）。 */
+  /** 业务逻辑唯一 key（与 row.id 绑定；展开内容等有状态子树应以此为 key）。 */
   key: string;
+  /** 供行 `v-for` 绑定的稳定槽位 key：虚拟中心行复用池槽位，其余行等于 `key`。 */
+  slotKey: string;
   row: Row<TableFeatures, TData>;
   index: number;
   ref: ((el: unknown) => void) | undefined;
   expandedRef: ((el: unknown) => void) | undefined;
   dataIndex?: number;
-  publicRowKey: string | number;
+  publicRowKey: STableRowKey;
   /** 行状态位掩码（选中/展开/拖拽/分组），供 class 与展开内容复用。 */
   flags: number;
   /** 框选渲染键，仅边界或覆盖列变化的行会更新。 */
   rangeMemoKey: string;
-  /** 只有当前编辑行持有编辑快照，其他行保持 null。 */
-  editMemoKey: STableEditingState | null;
+  /** 只有当前编辑行持有编辑目标，其余行保持 null；击键修改草稿值不会改变此引用。 */
+  editMemoKey: BodyEditingTarget | null;
   /** 基础 class（.s-table-row）、行状态与用户 rowClassName 的合成结果。 */
   rowClasses: string;
   rowClass?: string;
@@ -36,6 +38,10 @@ export type RenderItem<TData extends RowData> = {
   rowAttrs?: SplitTableAttrs;
   pinnedPosition?: 'top' | 'bottom';
   pinnedStyle?: CSSProperties;
+  /** 纵向虚拟中心行定位样式（--s-row-y 与固定行高）。 */
+  virtualStyle?: CSSProperties;
+  /** 纵向虚拟中心展开详情行的定位样式（紧贴主行下方）。 */
+  expandedStyle?: CSSProperties;
   section: 'top' | 'center' | 'bottom';
   sectionIndex: number;
 };
@@ -46,7 +52,7 @@ export type RowRenderItemsProps<TData extends RowData> = {
   centerRows?: Row<TableFeatures, TData>[];
   bottomRows?: Row<TableFeatures, TData>[];
   virtualApi?: BodyVirtualApi;
-  editingApi?: BodyEditingApi;
+  editingApi?: BodyEditingApi<TData>;
   rowClassName?: string | ((record: TData, rowIndex: number) => string | undefined);
   rowStyle?: CSSProperties | ((record: TData, rowIndex: number) => CSSProperties | undefined);
   customRow?: (record: TData, rowIndex: number) => Record<string, unknown> | undefined;
@@ -67,6 +73,8 @@ type UseRowRenderItemsOptions<TData extends RowData> = {
     rowId: string,
     pinned: 'top' | 'bottom' | undefined
   ) => CSSProperties | undefined;
+  /** 顶部固定行总高度（用于偏移虚拟中心行坐标，避免与顶部固定行重叠）。 */
+  getTopPinnedHeight?: () => number;
   getRowRangeMemoKey: (rowIndex: number, rowId?: string) => string;
   mainElementRef: (el: unknown) => void;
   getExpandedElementRef: (row: Row<TableFeatures, TData>) => (el: unknown) => void;
@@ -80,10 +88,24 @@ export const useRowRenderItems = <TData extends RowData>({
   getDropPosition,
   getDragSourceRowIds,
   getPinnedStyle,
+  getTopPinnedHeight,
   getRowRangeMemoKey,
   mainElementRef,
   getExpandedElementRef,
 }: UseRowRenderItemsOptions<TData>) => {
+  // 同一 TanStack Row 的公开键在行生命周期内不可变，WeakMap 缓存避免滚动热路径重复解码。
+  const decodedRowKeyCache = new WeakMap<Row<TableFeatures, TData>, STableRowKey>();
+  const getDecodedRowKey = (row: Row<TableFeatures, TData>): STableRowKey => {
+    const cached = decodedRowKeyCache.get(row);
+    if (cached !== undefined) return cached;
+    const decoded = decodeRowKey(row.id);
+    decodedRowKeyCache.set(row, decoded);
+    return decoded;
+  };
+
+  // 虚拟中心行固定槽位复用池：稳态滚动期间 0 DOM 节点创建/销毁。
+  const virtualRowPool = createVirtualRowPool<RenderItem<TData>, string>('vrow');
+
   /** 汇总影响行渲染的状态为单个位掩码。 */
   const getRowStateFlags = (row: Row<TableFeatures, TData>, index: number): number => {
     let flags = 0;
@@ -105,9 +127,9 @@ export const useRowRenderItems = <TData extends RowData>({
     return flags;
   };
 
-  const getRowEditingMemoKey = (rowKey: string | number): STableEditingState | null => {
-    const editing = props.editingApi?.state;
-    return editing?.rowKey === rowKey ? editing : null;
+  const getRowEditingMemoKey = (rowKey: STableRowKey): BodyEditingTarget | null => {
+    const target = props.editingApi?.target;
+    return target?.rowKey === rowKey ? target : null;
   };
 
   const resolveRowClass = (record: TData, index: number) =>
@@ -125,24 +147,27 @@ export const useRowRenderItems = <TData extends RowData>({
     flags: number,
     index: number,
     rowClass: string | undefined,
-    pinnedPosition: RenderItem<TData>['pinnedPosition']
+    pinnedPosition: RenderItem<TData>['pinnedPosition'],
+    virtualPositioned: boolean
   ): string => {
-    const classes = ['s-table-row'];
-    if (rowClass) classes.push(rowClass);
-    if (flags & ROW_FLAG_SELECTED) classes.push('s-table-row-selected');
-    if (flags & ROW_FLAG_EXPANDED) classes.push('s-table-row-expanded');
-    if (flags & ROW_FLAG_GROUPED) classes.push('s-table-row-grouped');
+    let classes = 's-table-row';
+    if (virtualPositioned) classes += ' s-table-row-virtual';
+    if ((index & 1) === 1) classes += ' s-table-row-even';
+    if (rowClass) classes += ` ${rowClass}`;
+    if (flags & ROW_FLAG_SELECTED) classes += ' s-table-row-selected';
+    if (flags & ROW_FLAG_EXPANDED) classes += ' s-table-row-expanded';
+    if (flags & ROW_FLAG_GROUPED) classes += ' s-table-row-grouped';
     if (pinnedPosition) {
-      classes.push('s-table-row-pinned', `s-table-row-pinned-${pinnedPosition}`);
+      classes += ` s-table-row-pinned s-table-row-pinned-${pinnedPosition}`;
     }
-    if (flags & ROW_FLAG_DRAG_SOURCE) classes.push('s-table-row-drag-source');
+    if (flags & ROW_FLAG_DRAG_SOURCE) classes += ' s-table-row-drag-source';
     if (flags & ROW_FLAG_DRAG_TARGET) {
-      classes.push('s-table-row-drag-over', `s-table-row-drag-over-${getDropPosition()}`);
+      classes += ` s-table-row-drag-over s-table-row-drag-over-${getDropPosition()}`;
     }
     if (props.rowDragTrigger === 'row' && props.canRowDrag?.(index) === false) {
-      classes.push('s-table-row-drag-disabled');
+      classes += ' s-table-row-drag-disabled';
     }
-    return classes.join(' ');
+    return classes;
   };
 
   /** 构建行的渲染项。 */
@@ -155,13 +180,17 @@ export const useRowRenderItems = <TData extends RowData>({
     dataIndex: number | undefined,
     pinnedPosition: 'top' | 'bottom' | undefined,
     section: RenderItem<TData>['section'],
-    sectionIndex: number
+    sectionIndex: number,
+    virtualStyle?: CSSProperties,
+    expandedStyle?: CSSProperties
   ): RenderItem<TData> => {
-    const publicRowKey = decodeRowKey(row.id);
+    const publicRowKey = getDecodedRowKey(row);
     const flags = getRowStateFlags(row, index);
     const rowClass = resolveRowClass(row.original, index);
+    const virtualPositioned = virtualStyle !== undefined;
     return {
       key,
+      slotKey: key,
       row,
       index,
       ref,
@@ -171,12 +200,14 @@ export const useRowRenderItems = <TData extends RowData>({
       flags,
       rangeMemoKey: getRowRangeMemoKey(index, row.id),
       editMemoKey: getRowEditingMemoKey(publicRowKey),
-      rowClasses: buildRowClasses(flags, index, rowClass, pinnedPosition),
+      rowClasses: buildRowClasses(flags, index, rowClass, pinnedPosition, virtualPositioned),
       rowClass,
       rowStyle: resolveRowStyle(row.original, index),
-      rowAttrs: splitTableAttrs(props.customRow?.(row.original, index)),
+      rowAttrs: props.customRow ? splitTableAttrs(props.customRow(row.original, index)) : undefined,
       pinnedPosition,
       pinnedStyle: getPinnedStyle(row.id, pinnedPosition),
+      virtualStyle,
+      expandedStyle,
       section,
       sectionIndex,
     };
@@ -203,27 +234,55 @@ export const useRowRenderItems = <TData extends RowData>({
         )
       );
     }
-    if (props.virtualApi?.enabled) {
-      for (const vItem of props.virtualApi.items ?? []) {
+
+    const virtualApi = props.virtualApi;
+    if (virtualApi?.enabled) {
+      const topOffset = getTopPinnedHeight?.() ?? 0;
+      const fixedHeight = virtualApi.fixedRowHeight;
+      const rawCenterItems: RenderItem<TData>[] = [];
+      for (const vItem of virtualApi.items ?? []) {
         const row = props.centerRows?.[vItem.index];
         // 数据骤减时 virtualizer 可能在同一轮更新里短暂保留旧索引；跳过越界项，
         // 避免模板对 undefined Row 调用选择、展开和单元格 API。
         if (!row) continue;
-        items.push(
+        const rowTop = topOffset + virtualApi.getRowVisualTop(vItem.start);
+        const isExpanded = row.getIsExpanded();
+        // 固定行高且未展开行完全跳过 ResizeObserver 与 elementsCache 注册，彻底消除滚屏测量开销。
+        const rowRef = fixedHeight != null && !isExpanded ? undefined : mainElementRef;
+        const virtualStyle: CSSProperties =
+          fixedHeight != null
+            ? ({ '--s-row-y': `${rowTop}px`, height: `${fixedHeight}px` } as CSSProperties)
+            : ({ '--s-row-y': `${rowTop}px` } as CSSProperties);
+        const expandedStyle: CSSProperties | undefined = isExpanded
+          ? ({
+              '--s-row-y': `${rowTop + virtualApi.getMeasuredMainHeight(row.id, vItem.size)}px`,
+            } as CSSProperties)
+          : undefined;
+
+        rawCenterItems.push(
           createRenderItem(
             row,
             topCount + vItem.index,
             String(vItem.key),
-            mainElementRef,
-            getExpandedElementRef(row),
+            rowRef,
+            isExpanded ? getExpandedElementRef(row) : undefined,
             vItem.index,
             undefined,
             'center',
-            items.length - topCount
+            rawCenterItems.length,
+            virtualStyle,
+            expandedStyle
           )
         );
       }
+      const pooled = virtualRowPool.sync(rawCenterItems, (item) => item.key);
+      for (let i = 0; i < pooled.length; i++) {
+        const slot = pooled[i]!;
+        slot.item.slotKey = slot.slotKey;
+        items.push(slot.item);
+      }
     } else {
+      virtualRowPool.reset();
       for (let index = 0; index < centerCount; index++) {
         const row = props.centerRows?.[index];
         if (!row) continue;
@@ -242,6 +301,7 @@ export const useRowRenderItems = <TData extends RowData>({
         );
       }
     }
+
     const bottomCount = props.bottomRows?.length ?? 0;
     for (let index = 0; index < bottomCount; index++) {
       const row = props.bottomRows?.[index];

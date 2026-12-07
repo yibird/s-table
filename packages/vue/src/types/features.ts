@@ -15,7 +15,6 @@ export type {
   STableColumnMeta,
   STableColumnRenderModel,
   STableColumns,
-  STableDataIndexColumn,
   STableDisplayColumn,
   STableGroupColumn,
   STableHeaderRender,

@@ -44,9 +44,9 @@ describe('高级表格能力', () => {
       onCellClick: ({ columnId }: { columnId: string }) => calls.push(`cell-click:${columnId}`),
       onCellContextMenu: ({ columnId }: { columnId: string }) =>
         calls.push(`cell-context:${columnId}`),
-      onCellMouseenter: ({ columnId }: { columnId: string }) =>
+      onCellMouseEnter: ({ columnId }: { columnId: string }) =>
         calls.push(`cell-enter:${columnId}`),
-      onCellMouseleave: ({ columnId }: { columnId: string }) =>
+      onCellMouseLeave: ({ columnId }: { columnId: string }) =>
         calls.push(`cell-leave:${columnId}`),
       'onUpdate:editing': (value: STableEditingState | null) => editingUpdates.push(value),
     } as never);
@@ -679,7 +679,7 @@ describe('高级表格能力', () => {
       dataSource: [{ id: 1, name: 'Ada' }],
       rowKey: 'id',
       pagination: true,
-      virtual: { y: false, x: true, columnOverscan: 200 },
+      virtual: { y: false, x: true, overscan: { x: 200 } },
     });
     app = mounted.app;
     host = mounted.host;

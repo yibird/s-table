@@ -1,8 +1,15 @@
-import { inject, type InjectionKey, type Ref } from 'vue';
-import type { RowData } from '@tanstack/vue-table';
+import { inject, type CSSProperties, type InjectionKey, type Ref } from 'vue';
+import type { Row, RowData, TableFeatures } from '@tanstack/vue-table';
 import type { STableFixedColumnStyle } from '../utils/columnMetrics';
-import type { STableColumn } from '../types';
-import type { STableCellRange, STableClasses, STableStyles, STableDropPosition } from '../types';
+import type { ResolvedDragAnimation } from '../utils/dragAnimation';
+import type {
+  BodyEventDispatcher,
+  STableCellRange,
+  STableClasses,
+  STableColumn,
+  STableDropPosition,
+  STableStyles,
+} from '../types';
 
 type FilterValue = string | number | boolean;
 
@@ -14,6 +21,8 @@ export interface TablePresentationContext<TData extends RowData = RowData> {
   fixedColumnStyles: Readonly<Ref<Map<string, STableFixedColumnStyle>>>;
   /** 解析浮层挂载容器；始终返回有效节点（默认 body）。 */
   getPopupContainer: (triggerNode: HTMLElement) => HTMLElement;
+  /** 表格根节点 ref；供单元格校验气泡等局部浮层挂载，脱离虚拟行裁剪且保留实例变量继承。 */
+  tableRootRef?: Readonly<Ref<HTMLElement | null>>;
   /** customHeaderCell 解析器。 */
   getCustomHeaderCell?: (column: STableColumn<any>) => Record<string, unknown> | undefined;
   /** 列拖拽自定义预览解析器。 */
@@ -48,33 +57,78 @@ export interface TableHeaderContext {
   onFilterDropdownOpenChange: (columnId: string, open: boolean) => void;
 }
 
-/** 表体只消费行拖拽和框选状态。 */
-export interface TableBodyContext {
+/** 表体共享上下文：拖拽、框选、行/格配置、键盘交互与事件分发。 */
+export interface TableBodyContext<TData extends RowData = RowData> {
+  // 拖拽
   dragRowFromIndex: Readonly<Ref<number>>;
   dragRowOverIndex: Readonly<Ref<number>>;
   /** 本次拖拽实际移动的行 id（多选时为整块），用于整块高亮。 */
   dragRowSourceIds: Readonly<Ref<ReadonlySet<string>>>;
   dragRowDropPosition: Readonly<Ref<STableDropPosition>>;
+  rowDragTrigger: Readonly<Ref<'handle' | 'row'>>;
+  animateRowDrag: Readonly<Ref<ResolvedDragAnimation>>;
+  canRowDrag: (rowIndex: number) => boolean;
+  onRowDragStart: (rowIndex: number, event: DragEvent) => boolean | void;
   onRowDragOver: (rowIndex: number, event: DragEvent) => void;
   onRowDragEnd: () => void;
   onRowDrop: () => void | Promise<void>;
+  // 框选
   cellRange: Readonly<Ref<STableCellRange | null>>;
   isCellRangeDragging: Readonly<Ref<boolean>>;
   onCellRangeMousedown: (rowId: string, columnId: string, event: MouseEvent) => void;
   onCellRangeMouseenter: (rowId: string, columnId: string, event?: MouseEvent) => void;
-  /** Ctrl/Cmd+A 全选当前行模型中的可选单元格。 */
+  onCellRangeContextMenu: (rowId: string, columnId: string) => void;
   onCellRangeSelectAll: () => void;
-  /** 方向键把选区折叠到相邻单元格。 */
   onCellRangeMove: (direction: 'up' | 'down' | 'left' | 'right') => void;
-  /** Shift+方向键扩展框选一格。 */
   onCellRangeExtend: (direction: 'up' | 'down' | 'left' | 'right') => void;
-  /** Ctrl/Cmd+Shift+方向键扩展到该方向最后一个单元格。 */
   onCellRangeExtendToEdge: (direction: 'up' | 'down' | 'left' | 'right') => void;
-  /** Escape 清除框选。 */
   onCellRangeClear: () => void;
   cellRangeEnabled: Readonly<Ref<boolean>>;
-  /** 当前 TanStack 框选焦点的稳定坐标，仅用于精确失效焦点所在行。 */
   getFocusedCell: () => { rowId: string; columnId: string } | undefined;
+  // 渲染配置与缓存 token
+  treeIndentSize: Readonly<Ref<number | undefined>>;
+  cellRenderToken: Readonly<Ref<ReadonlyMap<string, readonly unknown[]>>>;
+  dataSourceToken: Readonly<Ref<readonly TData[]>>;
+  rowClassName: Readonly<
+    Ref<string | ((record: TData, rowIndex: number) => string | undefined) | undefined>
+  >;
+  rowStyle: Readonly<
+    Ref<
+      CSSProperties | ((record: TData, rowIndex: number) => CSSProperties | undefined) | undefined
+    >
+  >;
+  customRow: Readonly<
+    Ref<((record: TData, rowIndex: number) => Record<string, unknown> | undefined) | undefined>
+  >;
+  customCell: Readonly<
+    Ref<
+      | ((
+          record: TData,
+          rowIndex: number,
+          column: STableColumn<TData>
+        ) => Record<string, unknown> | undefined)
+      | undefined
+    >
+  >;
+  ignoreCellKey: Readonly<Ref<boolean | undefined>>;
+  keyboardNavigation: Readonly<Ref<boolean>>;
+  fixedHeader: Readonly<Ref<boolean>>;
+  isRowSelected: (row: Row<TableFeatures, TData>) => boolean;
+  // 键盘导航与编辑委托
+  onNavigateCell: (
+    rowIndex: number,
+    columnIndex: number,
+    direction: 'up' | 'down' | 'left' | 'right'
+  ) => boolean;
+  onTabNavigate: (rowIndex: number, columnIndex: number, backwards: boolean) => boolean;
+  onStartKeyboardEdit: (
+    row: Row<TableFeatures, TData>,
+    columnId: string,
+    initialValue?: string
+  ) => boolean;
+  onClearKeyboardEdit: (row: Row<TableFeatures, TData>, columnId: string) => boolean;
+  // 行 / 单元格事件统一分发
+  onBodyEvent: BodyEventDispatcher<TData>;
 }
 
 export const TablePresentationContextKey: InjectionKey<TablePresentationContext<any>> = Symbol(
@@ -82,7 +136,7 @@ export const TablePresentationContextKey: InjectionKey<TablePresentationContext<
 );
 export const TableHeaderContextKey: InjectionKey<TableHeaderContext> =
   Symbol('STableHeaderContext');
-export const TableBodyContextKey: InjectionKey<TableBodyContext> = Symbol('STableBodyContext');
+export const TableBodyContextKey: InjectionKey<TableBodyContext<any>> = Symbol('STableBodyContext');
 
 const injectRequired = <T>(key: InjectionKey<T>, name: string): T => {
   const context = inject(key);
@@ -101,4 +155,5 @@ export const injectTablePresentationContext = <TData extends RowData = RowData>(
 export const injectTableHeaderContext = () =>
   injectRequired(TableHeaderContextKey, 'TableHeaderContext');
 
-export const injectTableBodyContext = () => injectRequired(TableBodyContextKey, 'TableBodyContext');
+export const injectTableBodyContext = <TData extends RowData = RowData>() =>
+  injectRequired(TableBodyContextKey, 'TableBodyContext') as TableBodyContext<TData>;

@@ -23,25 +23,7 @@ describe('framework-agnostic column pipeline', () => {
   it('resolves column ids with the same nested-path rule as TanStack', () => {
     expect(resolveColumnId({ id: 'explicit' })).toBe('explicit');
     expect(resolveColumnId({ accessorKey: 'profile.name' })).toBe('profile_name');
-    expect(resolveColumnId({ dataIndex: 'profile.name' })).toBe('profile_name');
     expect(resolveColumnId({})).toBeUndefined();
-  });
-
-  it('normalizes Ant Design style dataIndex into a TanStack accessor', () => {
-    const { normalizedColumns, metadata } = normalize([
-      { dataIndex: 'name', header: '姓名' },
-      { dataIndex: 'team', accessorKey: 'id', header: '优先 accessorKey' },
-    ]);
-    const [nameColumn, preferredColumn] = normalizedColumns as unknown as Array<{
-      id: string;
-      accessorKey?: string;
-    }>;
-
-    expect(nameColumn!.id).toBe('name');
-    expect(nameColumn!.accessorKey).toBe('name');
-    expect(preferredColumn!.id).toBe('id');
-    expect(preferredColumn!.accessorKey).toBe('id');
-    expect(metadata.columnMap.get('name')?.header).toBe('姓名');
   });
 
   it('maps sizing, pinning, visibility and spanning into metadata', () => {
@@ -238,7 +220,6 @@ describe('framework-agnostic column pipeline', () => {
       footer: 'f',
       meta: {},
       accessorKey: 'name',
-      dataIndex: 'displayName',
       accessorFn: (record) => record.name,
       cell: 'c',
       width: 1,
@@ -267,7 +248,6 @@ describe('framework-agnostic column pipeline', () => {
       valueSetter: () => ({ id: 1, name: 'x', team: 'A' }),
       spanRows: () => 1,
       spanColumns: () => 1,
-      onCell: () => ({ colSpan: 1 }),
       groupable: true,
       getGroupingValue: () => 1,
       aggregation: 'sum',
@@ -282,7 +262,6 @@ describe('framework-agnostic column pipeline', () => {
       ['footer', 'f2'],
       ['meta', { align: 'right' }],
       ['accessorKey', 'otherKey'],
-      ['dataIndex', 'otherIndex'],
       ['accessorFn', (record: User) => record.id],
       ['cell', 'c2'],
       ['width', 9],
@@ -299,7 +278,7 @@ describe('framework-agnostic column pipeline', () => {
       ['sortOrder', 'ascend'],
       ['filters', [{}]],
       ['onFilter', () => false],
-      ['filterMode', 'menu'],
+      ['filterMode', 'custom'],
       ['filterMultiple', false],
       ['defaultFilteredValues', ['z']],
       ['filteredValue', ['z']],
@@ -311,7 +290,6 @@ describe('framework-agnostic column pipeline', () => {
       ['valueSetter', () => ({ id: 2, name: 'y', team: 'B' })],
       ['spanRows', () => 2],
       ['spanColumns', () => 2],
-      ['onCell', () => ({ rowSpan: 1 })],
       ['groupable', false],
       ['getGroupingValue', () => 2],
       ['aggregation', 'count'],

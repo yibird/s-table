@@ -34,6 +34,7 @@ export const usePinnedRowMeasurements = ({
   enabled,
 }: UsePinnedRowMeasurementsOptions) => {
   const offsets = shallowRef(new Map<string, number>());
+  const topPinnedHeight = shallowRef(0);
   const styleCache = new Map<string, CSSProperties>();
   let resizeObserver: ResizeObserver | null = null;
   let measurementFrame: ScheduledAnimationFrame | null = null;
@@ -62,13 +63,18 @@ export const usePinnedRowMeasurements = ({
     if (!body) return;
     const next = new Map<string, number>();
     const header = body.closest('table')?.querySelector<HTMLElement>('.s-table-header');
-    let topOffset = fixedHeader.value ? (header?.offsetHeight ?? 0) : 0;
+    const headerHeight = fixedHeader.value ? (header?.offsetHeight ?? 0) : 0;
+    let topOffset = headerHeight;
+    let totalTopRowsHeight = 0;
     for (const row of body.querySelectorAll<HTMLElement>('.s-table-row-pinned-top[data-row-id]')) {
       const id = row.dataset.rowId;
       if (!id) continue;
       next.set(id, topOffset);
-      topOffset += row.offsetHeight;
+      const rowHeight = row.offsetHeight;
+      topOffset += rowHeight;
+      totalTopRowsHeight += rowHeight;
     }
+    topPinnedHeight.value = totalTopRowsHeight;
 
     let bottomOffset = 0;
     const pinnedBottomRows = body.querySelectorAll<HTMLElement>(
@@ -102,6 +108,7 @@ export const usePinnedRowMeasurements = ({
     measurementFrame = null;
     resizeObserver?.disconnect();
     if (!body || enabled?.value === false) {
+      topPinnedHeight.value = 0;
       if (offsets.value.size > 0) {
         styleCache.clear();
         offsets.value = new Map();
@@ -129,5 +136,5 @@ export const usePinnedRowMeasurements = ({
     resizeObserver?.disconnect();
   });
 
-  return { getPinnedStyle };
+  return { getPinnedStyle, topPinnedHeight };
 };

@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe('单元格键盘事件', () => {
-  it('cellKeydown 调用 preventDefault 后不会触发内置方向键导航', async () => {
+  it('cellKeyDown 调用 preventDefault 后不会触发内置方向键导航', async () => {
     const columns: STableColumn<Row>[] = [
       { id: 'id', accessorKey: 'id', header: 'ID' },
       { id: 'name', accessorKey: 'name', header: 'Name' },
@@ -28,7 +28,7 @@ describe('单元格键盘事件', () => {
       columns,
       dataSource: [{ id: 1, name: 'a' }],
       rowKey: 'id',
-      onCellKeydown: ({ event }: { event: KeyboardEvent }) => event.preventDefault(),
+      onCellKeyDown: ({ event }: { event: KeyboardEvent }) => event.preventDefault(),
     } as never);
     app = mounted.app;
     host = mounted.host;

@@ -117,21 +117,6 @@ describe('过滤面板模式统一', () => {
     expect(bodyIds()).toEqual(['1', '2', '3']);
   });
 
-  it('menu 模式与单选 checkbox 保持同一结构', async () => {
-    await mount([baseColumn({ filterMode: 'menu' })]);
-    const panel = await openFilter();
-    const items = panel.querySelectorAll('.s-table-filter-dropdown-menu-item');
-    expect(items).toHaveLength(2);
-    expect(items[0]!.querySelector('input[type=radio]')).not.toBeNull();
-    expect(panel.querySelector('.s-table-filter-dropdown-btn-reset')).not.toBeNull();
-    expect(panel.querySelector('.s-table-filter-dropdown-btn-confirm')).toBeNull();
-    expect(panel.querySelector('.s-table-filter-dropdown-list')).toBeNull();
-
-    items[0]!.querySelector<HTMLInputElement>('input')!.click();
-    await nextTick();
-    expect(bodyIds()).toEqual(['1', '3']);
-  });
-
   it('自定义过滤面板通过插槽提交草稿值', async () => {
     await mount([baseColumn({ filterMode: 'custom' })], {
       filterPanel: ({

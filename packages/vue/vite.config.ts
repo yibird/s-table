@@ -83,11 +83,11 @@ const fixDeclarationImports = async (dir: string): Promise<void> => {
 /** Keep runtime dependencies external in the published library. */
 const externalDependencies = [
   /^@zchengfeng\/s-table-core(\/|$)/,
-  'vue',
-  '@floating-ui/vue',
-  '@tanstack/table-core',
-  '@tanstack/vue-table',
-  '@tanstack/vue-virtual',
+  /^vue(\/|$)/,
+  /^@floating-ui\/vue(\/|$)/,
+  /^@tanstack\/table-core(\/|$)/,
+  /^@tanstack\/vue-table(\/|$)/,
+  /^@tanstack\/vue-virtual(\/|$)/,
 ];
 
 export default defineConfig({
@@ -149,9 +149,13 @@ export default defineConfig({
     },
     outDir: resolve(packageRoot, 'dist'),
     emptyOutDir: true,
+    minify: 'oxc',
     sourcemap: true,
     rolldownOptions: {
       external: externalDependencies,
+      output: {
+        minify: true,
+      },
     },
   },
 });

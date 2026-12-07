@@ -93,7 +93,7 @@ describe('实例导出 API', () => {
       '3,c,30',
     ]);
 
-    instance.toggleRowSelection(dataSource[0]!, true);
+    instance.toggleRowSelection(1, true);
     await nextTick();
     expect(csvLines(instance.exportCsv({ dataSource: 'selected' }))).toEqual([
       'ID,Name,Score',

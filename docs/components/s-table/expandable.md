@@ -56,7 +56,7 @@ const expandable = {
   expandIcon: ({ expanded, expandable }) =>
     h('span', expanded ? '▾' : '▸', { 'aria-hidden': String(!expandable) }),
   expandIconColumnIndex: 1,
-  expandFixed: false,
+  fixed: false,
 };
 ```
 

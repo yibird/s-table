@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import STable, { type STableColumn, type STableCellProps } from '../../../packages/vue/src';
+import STable, { type STableColumn } from '../../../packages/vue/src';
 
 // ══════════════════════════════════════════════════
 // 示例 1：分组表头（多级列嵌套）
@@ -116,28 +116,15 @@ const mergeColumns: STableColumn<MergeData>[] = [
     accessorKey: 'name',
     header: '姓名',
     width: 120,
-    // 按部门合并行：同部门的第一行 rowSpan=N，其余行 rowSpan=0
-    onCell: (record: MergeData, rowIndex: number): STableCellProps => {
-      if (record.department === '技术部') {
-        // 技术部有 3 人，第一行合并 3 行
-        if (rowIndex === 0) return { rowSpan: 3 };
-        if (rowIndex === 1 || rowIndex === 2) return { rowSpan: 0 };
-      }
-      return {};
-    },
+    spanRows: ({ anchorRecord, record }) =>
+      anchorRecord.department === '技术部' && record.department === '技术部',
   },
   {
     id: 'department',
     accessorKey: 'department',
     header: '部门',
     width: 120,
-    onCell: (record: MergeData, rowIndex: number): STableCellProps => {
-      if (record.department === '技术部') {
-        if (rowIndex === 0) return { rowSpan: 3 };
-        if (rowIndex === 1 || rowIndex === 2) return { rowSpan: 0 };
-      }
-      return {};
-    },
+    spanRows: true,
   },
   { id: 'role', accessorKey: 'role', header: '职位', width: 140 },
   { id: 'status', accessorKey: 'status', header: '状态', width: 100 },
@@ -171,31 +158,19 @@ const colSpanColumns: STableColumn<ReportData>[] = [
     header: '收入',
     width: 120,
     // 第一行跨 3 列合并显示总收入
-    onCell: (_record: ReportData, rowIndex: number): STableCellProps => {
-      if (rowIndex === 0) return { colSpan: 3 };
-      return {};
-    },
+    spanColumns: ({ rowIndex }) => (rowIndex === 0 ? 3 : 1),
   },
   {
     id: 'cost',
     accessorKey: 'cost',
     header: '成本',
     width: 120,
-    // 第一行被 revenue 的 colSpan 合并覆盖
-    onCell: (_record: ReportData, rowIndex: number): STableCellProps => {
-      if (rowIndex === 0) return { colSpan: 0 };
-      return {};
-    },
   },
   {
     id: 'profit',
     accessorKey: 'profit',
     header: '利润',
     width: 120,
-    onCell: (_record: ReportData, rowIndex: number): STableCellProps => {
-      if (rowIndex === 0) return { colSpan: 0 };
-      return {};
-    },
   },
 ];
 
@@ -226,19 +201,17 @@ const reportData: ReportData[] = [
   </div>
 
   <div style="margin-bottom: 32px">
-    <p style="font-weight: 600; margin: 0 0 8px">示例 3：合并行（onCell + rowSpan）</p>
+    <p style="font-weight: 600; margin: 0 0 8px">示例 3：合并行（spanRows）</p>
     <p style="color: rgba(0, 0, 0, 0.45); margin: 0 0 12px; font-size: 13px">
-      技术部的 3 行在"姓名"和"部门"列通过 <code>onCell</code> 返回
-      <code>rowSpan: 3</code> 合并，其余行返回 <code>rowSpan: 0</code> 隐藏。
+      使用 TanStack 原生 <code>spanRows</code> 合并相邻行，无需手动返回 <code>rowSpan: 0</code>。
     </p>
     <STable bordered :columns="mergeColumns" :data-source="mergeData" />
   </div>
 
   <div style="margin-bottom: 32px">
-    <p style="font-weight: 600; margin: 0 0 8px">示例 4：合并列（onCell + colSpan）</p>
+    <p style="font-weight: 600; margin: 0 0 8px">示例 4：合并列（spanColumns）</p>
     <p style="color: rgba(0, 0, 0, 0.45); margin: 0 0 12px; font-size: 13px">
-      第一行"收入"列通过 <code>colSpan: 3</code> 横跨 3 列，"成本"和"利润"列返回
-      <code>colSpan: 0</code> 隐藏。
+      第一行"收入"列通过 <code>spanColumns</code> 返回 3 横跨 3 列，被覆盖单元格自动隐藏。
     </p>
     <STable bordered :columns="colSpanColumns" :data-source="reportData" />
   </div>

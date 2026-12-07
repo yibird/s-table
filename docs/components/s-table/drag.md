@@ -92,11 +92,11 @@ const columnDrag = {
 
 ### 拖拽二次确认
 
-`rowDrag.rowDragEnd` 是 `beforeDrop` 的别名（对齐 Surely Vue 命名），在提交移动前调用，支持返回 Promise。载荷包含落点位置与重排后的完整数据：
+`rowDrag.beforeDrop` 在提交移动前调用，支持返回 `Promise<boolean>` 做异步二次确认。载荷包含落点位置与重排后的完整数据：
 
 ```ts
 const rowDrag = {
-  async rowDragEnd({ rowKeys, targetRowKey, position, fromIndex, toIndex }) {
+  async beforeDrop({ rowKeys, targetRowKey, position, fromIndex, toIndex }) {
     return await confirmMove({ rowKeys, targetRowKey, position, fromIndex, toIndex });
     // 返回 false / Promise resolve false：不更新 dataSource，也不触发 rowOrderChange
   },

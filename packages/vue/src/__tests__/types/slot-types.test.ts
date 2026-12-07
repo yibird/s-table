@@ -8,6 +8,7 @@ describe('STable 插槽类型', () => {
   it('scoped 插槽按 TData 推导行数据', () => {
     type Slots = STableSlots<Row>;
     type ContextMenuScope = Parameters<NonNullable<Slots['contextMenu']>>[0];
+    type CellRangePopoverScope = Parameters<NonNullable<Slots['cellRangePopover']>>[0];
     type ExpandedRowScope = Parameters<NonNullable<Slots['expandedRowRender']>>[0];
     type RowDragHandleScope = Parameters<NonNullable<Slots['rowDragHandle']>>[0];
     type CellEditorScope = Parameters<NonNullable<Slots['cellEditor']>>[0];
@@ -16,6 +17,14 @@ describe('STable 插槽类型', () => {
     expectTypeOf<ContextMenuScope['row']>().toEqualTypeOf<Row>();
     expectTypeOf<ContextMenuScope['rowIndex']>().toEqualTypeOf<number>();
     expectTypeOf<ContextMenuScope['close']>().toEqualTypeOf<() => void>();
+
+    expectTypeOf<CellRangePopoverScope['rows']>().toEqualTypeOf<Row[]>();
+    expectTypeOf<CellRangePopoverScope['startRow']>().toEqualTypeOf<number>();
+    expectTypeOf<CellRangePopoverScope['endCol']>().toEqualTypeOf<number>();
+    expectTypeOf<CellRangePopoverScope['columnIds']>().toEqualTypeOf<string[]>();
+    expectTypeOf<CellRangePopoverScope['values']>().toEqualTypeOf<unknown[][]>();
+    expectTypeOf<CellRangePopoverScope['cells'][number]['record']>().toEqualTypeOf<Row>();
+    expectTypeOf<CellRangePopoverScope['close']>().toEqualTypeOf<() => void>();
 
     expectTypeOf<ExpandedRowScope['record']>().toEqualTypeOf<Row>();
     expectTypeOf<ExpandedRowScope['expanded']>().toEqualTypeOf<boolean>();

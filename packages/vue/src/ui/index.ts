@@ -10,3 +10,5 @@ export { Input } from './input';
 export type { InputType, InputProps } from './input';
 export { Pagination } from './pagination';
 export type { PaginationProps } from './pagination';
+export { Popup, usePopup } from './popup';
+export type { PopupProps, PopupSlotScope, UsePopupOptions } from './popup';

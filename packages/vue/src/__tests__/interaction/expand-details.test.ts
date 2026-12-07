@@ -60,7 +60,7 @@ describe('展开细节', () => {
 
   it('expandIconColumnIndex 控制展开列插入位置', async () => {
     // 固定列会被 TanStack 重排到左侧，索引定位需要关闭固定。
-    await mount({ expandable: { expandIconColumnIndex: 1, expandFixed: false } });
+    await mount({ expandable: { expandIconColumnIndex: 1, fixed: false } });
     const ids = Array.from(host!.querySelectorAll('thead th[data-column-id]')).map((cell) =>
       cell.getAttribute('data-column-id')
     );
@@ -78,8 +78,8 @@ describe('展开细节', () => {
     expect(ids).toEqual([TREE_EXPAND_COLUMN_ID, EXPAND_COLUMN_ID, 'id', 'name']);
   });
 
-  it('expandFixed 优先于 fixed 并支持右侧固定', async () => {
-    await mount({ expandable: { fixed: false, expandFixed: 'right' } });
+  it('expandable.fixed 支持布尔值与右侧固定', async () => {
+    await mount({ expandable: { fixed: 'right' } });
     const expandHeader = host!.querySelector<HTMLElement>(
       `thead th[data-column-id="${EXPAND_COLUMN_ID}"]`
     )!;

@@ -56,6 +56,12 @@ export const createSelectionColumn = <TData extends RowData>({
   onCheckboxChange,
 }: CreateSelectionColumnOptions<TData>): ColumnDef<TableFeatures, TData, unknown> => {
   const isRadio = config.type === 'radio';
+  const customOptions = config.selections ?? [];
+  const hasHeaderDropdown =
+    config.columnTitle === undefined &&
+    !isRadio &&
+    !config.hideSelectAll &&
+    (!config.hideDefaultSelections || customOptions.length > 0);
   const defaultWidth = isRadio || config.hideSelectAll ? 52 : 62;
   const columnWidth = config.columnWidth ?? defaultWidth;
   const align = config.align ?? 'center';
@@ -76,30 +82,37 @@ export const createSelectionColumn = <TData extends RowData>({
     }
     if (isRadio || config.hideSelectAll) return createCommentVNode('selection-header');
     const headerProps = getHeaderProps();
-    const customOptions = config.selections ?? [];
-    const showDropdown = !config.hideDefaultSelections || customOptions.length > 0;
-    return h('div', { class: 's-table-selection-header' }, [
-      h(Checkbox, {
-        modelValue: headerProps.checked,
-        indeterminate: headerProps.indeterminate,
-        disabled: headerProps.disabled,
-        class: headerProps.class,
-        style: headerProps.style,
-        onChange: (checked: boolean) => (checked ? onSelectAll() : onClearAll()),
-      }),
-      showDropdown
-        ? h(SelectionDropdown, {
-            onSelectAll,
-            onClearAll,
-            onSelectOdd,
-            onSelectEven,
-            onSelectCurrentPage,
-            customOptions: config.selections,
-            showDefaultActions: !config.hideDefaultSelections,
-            onCustomSelect,
-          })
-        : null,
-    ]);
+    return h(
+      'div',
+      {
+        class: [
+          's-table-selection-header',
+          { 's-table-selection-header-with-dropdown': hasHeaderDropdown },
+        ],
+      },
+      [
+        h(Checkbox, {
+          modelValue: headerProps.checked,
+          indeterminate: headerProps.indeterminate,
+          disabled: headerProps.disabled,
+          class: headerProps.class,
+          style: headerProps.style,
+          onChange: (checked: boolean) => (checked ? onSelectAll() : onClearAll()),
+        }),
+        hasHeaderDropdown
+          ? h(SelectionDropdown, {
+              onSelectAll,
+              onClearAll,
+              onSelectOdd,
+              onSelectEven,
+              onSelectCurrentPage,
+              customOptions: config.selections,
+              showDefaultActions: !config.hideDefaultSelections,
+              onCustomSelect,
+            })
+          : null,
+      ]
+    );
   };
 
   const cellRenderer = (context: { row: Row<TableFeatures, TData> }) => {
@@ -107,7 +120,10 @@ export const createSelectionColumn = <TData extends RowData>({
     const { checkboxProps, key, row, selected } = presentation;
     const disabled = checkboxProps.disabled === true;
     const containerProps = {
-      class: 's-table-selection-cell',
+      class: [
+        's-table-selection-cell',
+        { 's-table-selection-cell-with-dropdown': hasHeaderDropdown },
+      ],
       onClick: (event: Event) => event.stopPropagation(),
     };
     const originNode = isRadio

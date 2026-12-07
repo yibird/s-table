@@ -36,6 +36,7 @@ export const useFixedColumn = <TData extends RowData>({
     string,
     {
       position: 'left' | 'right';
+      isBoundary: boolean;
       variableName: string;
       style: STableFixedColumnStyle;
     }
@@ -49,22 +50,32 @@ export const useFixedColumn = <TData extends RowData>({
     const nextFixedColumnVariables: Record<string, string> = {};
     const seen = new Set<string>();
 
-    /** 为叶子列或完整固定的分组表头登记可复用 sticky 样式。 */
-    const registerStyle = (columnId: string, pinnedPosition: 'left' | 'right', offset: string) => {
+    /** 为叶子列或完整固定的分组表头登记可复用 sticky 样式，并标记边界列类名。 */
+    const registerStyle = (
+      columnId: string,
+      pinnedPosition: 'left' | 'right',
+      offset: string,
+      isBoundary: boolean
+    ) => {
       seen.add(columnId);
       const cached = fixedStyleCache.get(columnId);
       const variableName =
         cached?.variableName ?? `--s-table-fixed-offset-${nextFixedVariableId++}`;
       nextFixedColumnVariables[variableName] = offset;
 
-      if (cached && cached.position === pinnedPosition) {
+      if (cached && cached.position === pinnedPosition && cached.isBoundary === isBoundary) {
         nextFixedColumnStyles.set(columnId, cached.style);
         return;
       }
 
       const variableValue = `var(${variableName})`;
+      const boundaryClass = isBoundary
+        ? pinnedPosition === 'left'
+          ? ' s-table-cell-fixed-left-last'
+          : ' s-table-cell-fixed-right-first'
+        : '';
       const style: STableFixedColumnStyle = {
-        className: `s-table-cell-fixed-${pinnedPosition}`,
+        className: `s-table-cell-fixed-${pinnedPosition}${boundaryClass}`,
         headerStyle: {
           position: 'sticky',
           // 与 token.less 的语义层级保持一致：表头固定格 = cell-fixed + 1，表体固定格 = cell-fixed。
@@ -80,19 +91,33 @@ export const useFixedColumn = <TData extends RowData>({
         },
       };
 
-      fixedStyleCache.set(columnId, { position: pinnedPosition, variableName, style });
+      fixedStyleCache.set(columnId, {
+        position: pinnedPosition,
+        isBoundary,
+        variableName,
+        style,
+      });
       nextFixedColumnStyles.set(columnId, style);
     };
 
     // 直接使用 TanStack 的固定区可见列模型，只遍历实际固定列；大量中间列不会进入 resize 热路径。
     const startColumns = table.getStartVisibleLeafColumns();
     const endColumns = table.getEndVisibleLeafColumns();
+    const lastStartLeafId = startColumns.at(-1)?.id;
+    const firstEndLeafId = endColumns[0]?.id;
 
-    for (const column of startColumns) {
-      registerStyle(column.id, 'left', `${column.getStart('start')}px`);
+    for (let index = 0; index < startColumns.length; index++) {
+      const column = startColumns[index]!;
+      registerStyle(
+        column.id,
+        'left',
+        `${column.getStart('start')}px`,
+        index === startColumns.length - 1
+      );
     }
-    for (const column of endColumns) {
-      registerStyle(column.id, 'right', `${column.getAfter('end')}px`);
+    for (let index = 0; index < endColumns.length; index++) {
+      const column = endColumns[index]!;
+      registerStyle(column.id, 'right', `${column.getAfter('end')}px`, index === 0);
     }
 
     // TanStack 的尺寸 offset 索引以叶子列为键，分组列自身 getStart/getAfter 会回退为 0。
@@ -120,12 +145,16 @@ export const useFixedColumn = <TData extends RowData>({
 
           const pinnedPosition = logicalPosition === 'start' ? 'left' : 'right';
           const boundaryLeaf = pinnedPosition === 'left' ? firstVisibleLeaf : lastVisibleLeaf;
+          const isBoundary =
+            pinnedPosition === 'left'
+              ? lastVisibleLeaf.id === lastStartLeafId
+              : firstVisibleLeaf.id === firstEndLeafId;
           const offset = `${
             logicalPosition === 'start'
               ? boundaryLeaf.getStart('start')
               : boundaryLeaf.getAfter('end')
           }px`;
-          registerStyle(column.id, pinnedPosition, offset);
+          registerStyle(column.id, pinnedPosition, offset, isBoundary);
         }
       }
     }

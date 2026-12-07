@@ -1,13 +1,13 @@
 import { computed } from 'vue';
 import type { RowData } from '@tanstack/vue-table';
+import type { STableModel } from '../hooks';
 import type { STableSetupContext } from './types';
 import type { useDataState } from './useDataState';
-import type { useTableModel } from './useTableModel';
 
 type UseTableContentOptions<TData extends RowData> = {
   context: STableSetupContext<TData>;
   dataState: ReturnType<typeof useDataState<TData>>;
-  tableModel: ReturnType<typeof useTableModel<TData>>;
+  tableModel: STableModel<TData>;
 };
 
 /** 标题和页脚的共享作用域，只在函数内容或 slot 消费时投影当前页数据。 */
@@ -39,6 +39,21 @@ export const useTableContent = <TData extends RowData>({
   const footerContent = computed(() =>
     typeof props.footer === 'function' ? props.footer(footerScope.value) : props.footer
   );
+  const columnFooterGroups = computed(() => tableModel.table.getFooterGroups());
+  const hasColumnFooter = computed(() =>
+    columnFooterGroups.value.some((group) =>
+      group.headers.some(
+        (header) => !header.isPlaceholder && header.column.columnDef.footer !== undefined
+      )
+    )
+  );
 
-  return { currentPageData, footerScope, titleContent, footerContent };
+  return {
+    currentPageData,
+    footerScope,
+    titleContent,
+    footerContent,
+    columnFooterGroups,
+    hasColumnFooter,
+  };
 };

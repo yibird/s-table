@@ -50,7 +50,7 @@ const rowSelection = {
       v-model:expanded-row-keys="expandedKeys"
       :expandable="{
         expandIcon: ({ expanded }) => h('span', { style: 'font-size:16px' }, expanded ? '▾' : '▸'),
-        expandFixed: false,
+        fixed: false,
       }"
       :pagination="false"
     />

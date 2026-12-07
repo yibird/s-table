@@ -27,7 +27,7 @@ export const createExpandColumn = <TData extends RowData>({
     config.columnWidth > 0
       ? config.columnWidth
       : 40;
-  const fixedSetting = config.expandFixed ?? config.fixed ?? true;
+  const fixedSetting = config.fixed ?? true;
   const fixed = fixedSetting === true ? 'left' : fixedSetting === false ? undefined : fixedSetting;
   const cellRenderer = (context: { row: Row<TableFeatures, TData> }) => {
     const row = context.row;

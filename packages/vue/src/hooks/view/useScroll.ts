@@ -251,12 +251,48 @@ export const useScroll = ({
     if (!observerConstructor) {
       const check = () =>
         setBottomReached(element.scrollHeight - element.clientHeight - element.scrollTop <= offset);
-      element.addEventListener('scroll', check, { passive: true });
       const win = getOwnerWindow(element);
+      // 内容追加/移除也会改变触底距离；仅监听 scroll/resize 会漏掉“已触底后追加数据”
+      // 以及再次进入阈值的状态翻转。
+      let resizeObserver: ResizeObserver | null = null;
+      let mutationObserver: MutationObserver | null = null;
+      let frame: number | null = null;
+      const scheduleCheck = () => {
+        if (frame !== null) return;
+        frame =
+          win?.requestAnimationFrame(() => {
+            frame = null;
+            check();
+          }) ?? null;
+        if (frame === null) check();
+      };
+      element.addEventListener('scroll', check, { passive: true });
       win?.addEventListener('resize', check);
+      const resizeConstructor =
+        (win as (Window & { ResizeObserver?: typeof ResizeObserver }) | undefined)
+          ?.ResizeObserver ?? (typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined);
+      if (resizeConstructor) {
+        resizeObserver = new resizeConstructor(scheduleCheck);
+        resizeObserver.observe(element);
+        if (element.firstElementChild instanceof HTMLElement) {
+          resizeObserver.observe(element.firstElementChild);
+        }
+      } else {
+        const mutationConstructor =
+          (win as (Window & { MutationObserver?: typeof MutationObserver }) | undefined)
+            ?.MutationObserver ??
+          (typeof MutationObserver !== 'undefined' ? MutationObserver : undefined);
+        if (mutationConstructor) {
+          mutationObserver = new mutationConstructor(scheduleCheck);
+          mutationObserver.observe(element, { childList: true, subtree: true });
+        }
+      }
       removeBottomFallback = () => {
         element.removeEventListener('scroll', check);
         win?.removeEventListener('resize', check);
+        resizeObserver?.disconnect();
+        mutationObserver?.disconnect();
+        if (frame !== null) win?.cancelAnimationFrame(frame);
       };
       check();
       return;
@@ -294,6 +330,7 @@ export const useScroll = ({
   const hasLeftShadow = shallowRef(false);
   const hasRightShadow = shallowRef(false);
   const scrollbarWidth = shallowRef(0);
+  const shadowInsets = shallowRef({ top: 0, right: 0, bottom: 0, left: 0 });
   let observedElement: HTMLElement | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let maxScrollLeft = 0;
@@ -307,6 +344,7 @@ export const useScroll = ({
     hasLeftShadow.value = false;
     hasRightShadow.value = false;
     scrollbarWidth.value = 0;
+    shadowInsets.value = { top: 0, right: 0, bottom: 0, left: 0 };
     maxScrollLeft = 0;
     cachedContainerInlineSize = -1;
     cachedContentInlineSize = -1;
@@ -318,6 +356,15 @@ export const useScroll = ({
 
     const nextWidth = computeScrollbarWidth(element);
     if (scrollbarWidth.value !== nextWidth) scrollbarWidth.value = nextWidth;
+
+    const left = Math.max(0, element.clientLeft);
+    const top = Math.max(0, element.clientTop);
+    const right = Math.max(0, element.offsetWidth - left - element.clientWidth);
+    const bottom = Math.max(0, element.offsetHeight - top - element.clientHeight);
+    const prev = shadowInsets.value;
+    if (prev.top !== top || prev.right !== right || prev.bottom !== bottom || prev.left !== left) {
+      shadowInsets.value = { top, right, bottom, left };
+    }
   };
 
   const syncShadow = () => {
@@ -438,6 +485,7 @@ export const useScroll = ({
     hasLeftShadow,
     hasRightShadow,
     scrollbarWidth,
+    shadowInsets,
     stopAutoScroll,
   };
 };

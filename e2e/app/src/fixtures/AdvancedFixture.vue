@@ -83,9 +83,9 @@ const onTreeCell = (kind: string, payload: STableCellEvent<Person, MouseEvent>) 
       :tree="{}"
       @cell-click="(payload) => onTreeCell('click', payload)"
       @cell-context-menu="(payload) => onTreeCell('context', payload)"
-      @cell-mouseenter="(payload) => onTreeCell('enter', payload)"
-      @cell-mouseleave="(payload) => onTreeCell('leave', payload)"
-      @cell-keydown="(payload) => (treeEvent = `key:${payload.rowKey}:${payload.event.key}`)"
+      @cell-mouse-enter="(payload) => onTreeCell('enter', payload)"
+      @cell-mouse-leave="(payload) => onTreeCell('leave', payload)"
+      @cell-key-down="(payload) => (treeEvent = `key:${payload.rowKey}:${payload.event.key}`)"
     />
   </section>
 </template>

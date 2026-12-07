@@ -42,6 +42,7 @@ const zh_CN: STableLocale = {
     searchColumn: '搜索列',
     clearSearch: '清除搜索词',
     contextMenu: '行操作',
+    cellRangePopover: '框选区域弹出层',
     expandTrigger: '展开或收起行',
     selectionDropdown: '选择操作菜单',
     columnMenu: '列菜单',

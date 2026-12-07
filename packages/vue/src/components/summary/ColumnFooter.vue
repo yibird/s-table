@@ -7,7 +7,13 @@
           class="s-table-cell"
           :class="fixedStyle(header.column.id)?.className"
           :colspan="header.colSpan"
-          :style="[fixedStyle(header.column.id)?.bodyStyle, alignStyle(header)]"
+          :style="[
+            header.colSpan > 1
+              ? ({ '--s-col-span': String(header.colSpan) } as Record<string, string>)
+              : undefined,
+            fixedStyle(header.column.id)?.bodyStyle,
+            alignStyle(header),
+          ]"
         >
           <FlexRender :footer="header" />
         </th>

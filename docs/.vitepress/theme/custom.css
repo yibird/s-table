@@ -4,6 +4,12 @@
   --vp-c-brand-3: #69b1ff;
 }
 
+.dark {
+  --vp-c-brand-1: #4096ff;
+  --vp-c-brand-2: #69b1ff;
+  --vp-c-brand-3: #1668dc;
+}
+
 .VPNavBarTitle .logo {
   width: 30px;
   height: 30px;
@@ -14,13 +20,14 @@
   font-weight: 500;
 }
 
+/* 示例卡片：预览区与源码折叠区无缝衔接，明暗双主题保持清晰层次 */
 .s-demo-preview {
   min-height: 136px;
   margin: 16px 0 0;
-  padding: 16px;
+  padding: 20px;
   overflow: auto;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 6px 6px 0 0;
+  border-radius: 8px 8px 0 0;
   background: var(--vp-c-bg);
 }
 
@@ -41,18 +48,22 @@
 
 .s-demo-run {
   min-height: 32px;
-  padding: 4px 14px;
+  padding: 5px 16px;
   color: var(--vp-c-brand-1);
   font: inherit;
+  font-size: 13px;
   font-weight: 500;
   border: 1px solid var(--vp-c-brand-1);
   border-radius: 6px;
   background: transparent;
   cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .s-demo-run:hover {
-  color: var(--vp-c-bg);
+  color: #fff;
   background: var(--vp-c-brand-1);
 }
 
@@ -61,22 +72,74 @@
   padding: 0;
   border: 1px solid var(--vp-c-divider);
   border-top: 0;
-  border-radius: 0 0 6px 6px;
+  border-radius: 0 0 8px 8px;
   background: var(--vp-c-bg-soft);
+  overflow: hidden;
 }
 
 .vp-doc details.s-demo-source summary {
-  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 16px;
   color: var(--vp-c-text-2);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   user-select: none;
+  list-style: none;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.vp-doc details.s-demo-source summary::-webkit-details-marker {
+  display: none;
+}
+
+.vp-doc details.s-demo-source summary::after {
+  content: '展开';
+  font-size: 12px;
+  color: var(--vp-c-text-3);
+}
+
+.vp-doc details.s-demo-source[open] summary {
+  border-bottom: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-1);
+}
+
+.vp-doc details.s-demo-source[open] summary::after {
+  content: '收起';
+  color: var(--vp-c-brand-1);
+}
+
+.vp-doc details.s-demo-source summary:hover {
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-bg-elv);
 }
 
 .vp-doc details.s-demo-source div[class*='language-'] {
   margin: 0;
-  border-radius: 0 0 6px 6px;
+  border-radius: 0;
+}
+
+/* API / 参数表格可读性增强 */
+.vp-doc table {
+  display: table;
+  width: 100%;
+  font-size: 13.5px;
+}
+
+.vp-doc td code,
+.vp-doc th code {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .vp-doc table {
+    display: block;
+    overflow-x: auto;
+  }
 }
 
 @keyframes s-demo-spin {

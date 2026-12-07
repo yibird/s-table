@@ -2,7 +2,12 @@
   <td
     :class="['s-table-cell', fixedColumnStyle?.className, ctx?.summaryCellClasses?.value]"
     :colspan="colSpan"
-    :style="[fixedColumnStyle?.bodyStyle, alignStyle, ctx?.summaryCellStyles?.value]"
+    :style="[
+      colSpan > 1 ? ({ '--s-col-span': String(colSpan) } as Record<string, string>) : undefined,
+      fixedColumnStyle?.bodyStyle,
+      alignStyle,
+      ctx?.summaryCellStyles?.value,
+    ]"
   >
     <slot />
   </td>

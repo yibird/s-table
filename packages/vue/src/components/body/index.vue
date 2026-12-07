@@ -1,6 +1,7 @@
 <template>
   <tbody
     ref="tbodyRef"
+    :role="virtualApi?.enabled ? 'rowgroup' : undefined"
     :class="[
       's-table-body',
       { 's-table-cell-range-dragging': ctx.isCellRangeDragging },
@@ -26,48 +27,25 @@
     @dblclick="handleBodyDblclick"
     @keydown="handleBodyKeydown"
   >
-    <tr v-if="rows.length === 0">
+    <tr v-if="rows.length === 0" class="s-table-empty-row">
       <td :colspan="colSpan" class="s-table-cell s-table-empty-cell">
         <Empty>
           <slot name="empty" />
         </Empty>
       </td>
     </tr>
-    <template v-for="item in renderItems" :key="item.key">
-      <tr
-        v-if="
-          virtualApi?.enabled &&
-          virtualApi.topSpacerHeight > 0 &&
-          item.sectionIndex === 0 &&
-          (item.section === 'center' || (item.section === 'bottom' && renderedCenterCount === 0))
-        "
-        aria-hidden="true"
-      >
-        <td
-          :colspan="colSpan"
-          class="s-table-cell s-table-virtual-spacer-cell"
-          :style="{ height: virtualApi.topSpacerHeight + 'px', contain: 'strict' }"
-        />
-      </tr>
-      <tr
-        v-if="
-          virtualApi?.enabled &&
-          virtualApi.bottomSpacerHeight > 0 &&
-          item.section === 'bottom' &&
-          item.sectionIndex === 0
-        "
-        aria-hidden="true"
-      >
-        <td
-          :colspan="colSpan"
-          class="s-table-cell s-table-virtual-spacer-cell"
-          :style="{ height: virtualApi.bottomSpacerHeight + 'px', contain: 'strict' }"
-        />
-      </tr>
+    <tr
+      v-if="virtualApi?.enabled && rows.length > 0"
+      class="s-table-virtual-track"
+      aria-hidden="true"
+      :style="{ height: virtualApi.domTotalHeight + 'px' }"
+    />
+    <template v-for="item in renderItems" :key="item.slotKey">
       <tr
         :ref="item.ref"
+        :role="virtualApi?.enabled ? 'row' : undefined"
         :draggable="
-          rowDragTrigger === 'row' && props.canRowDrag?.(item.index) !== false ? 'true' : undefined
+          ctx.rowDragTrigger === 'row' && ctx.canRowDrag(item.index) !== false ? 'true' : undefined
         "
         @dragstart="handleRowDragStartEvent"
         :data-index="item.dataIndex"
@@ -76,11 +54,12 @@
         :data-row-key="item.publicRowKey"
         v-bind="item.rowAttrs?.attrs"
         :class="[item.rowClasses, item.rowAttrs?.class]"
-        :style="[item.rowAttrs?.style, item.rowStyle, item.pinnedStyle]"
+        :style="[item.rowAttrs?.style, item.rowStyle, item.pinnedStyle, item.virtualStyle]"
       >
         <td
           v-if="item.flags & ROW_FLAG_GROUPED && $slots.groupRow"
           :colspan="colSpan"
+          :role="virtualApi?.enabled ? 'cell' : undefined"
           class="s-table-cell s-table-group-row-cell"
         >
           <slot name="groupRow" v-bind="getGroupRowContext(item.row)" />
@@ -95,29 +74,45 @@
               aria-hidden="true"
             />
             <td
-              v-else-if="entry.getIsGrouped()"
+              v-else-if="!hasSpanning || !entry.getIsCovered()"
+              :role="virtualApi?.enabled ? 'cell' : undefined"
               :class="[
                 's-table-cell',
-                's-table-group-cell',
                 getFixedClassName(entry.column.id),
+                cellRangeEnabled && !entry.getIsGrouped()
+                  ? getRangeClasses(entry, item)
+                  : undefined,
                 bodyCellClass,
                 getCustomCellAttrs(entry, item.index)?.class,
-                { 's-table-cell-last': entry.column.id === lastVisibleColumnId },
+                {
+                  's-table-group-cell': entry.getIsGrouped(),
+                  's-table-cell-editing':
+                    !entry.getIsGrouped() && isCellEditing(item.editMemoKey, entry.column.id),
+                  's-table-cell-dirty':
+                    !entry.getIsGrouped() &&
+                    Boolean(editingApi?.isCellDirty(entry.row.id, entry.column.id)),
+                  's-table-cell-ellipsis':
+                    !entry.getIsGrouped() && isEllipsisColumn(entry.column.id),
+                  's-table-cell-auto-height':
+                    !entry.getIsGrouped() && isAutoHeightColumn(entry.column.id),
+                  's-table-cell-last': entry.column.id === lastVisibleColumnId,
+                },
               ]"
+              v-bind="getMergedCellAttrs(entry, item.index)"
               :style="[
                 getFixedStyle(entry.column.id),
                 getAlignStyle(entry.column.id),
+                entry.getIsGrouped() ? undefined : getTreeIndentStyle(entry, item.row),
                 bodyCellStyle,
                 getCustomCellAttrs(entry, item.index)?.style,
               ]"
-              v-bind="getCustomCellAttrs(entry, item.index)?.attrs"
               :data-row-index="item.index"
               :data-col-index="getColIndex(entry.column.id)"
               :data-row-id="entry.row.id"
               :data-column-id="entry.column.id"
-              :tabindex="keyboardNavigation ? -1 : undefined"
+              :tabindex="ctx.keyboardNavigation ? -1 : undefined"
             >
-              <span class="s-table-group-cell-inner">
+              <span v-if="entry.getIsGrouped()" class="s-table-group-cell-inner">
                 <button
                   type="button"
                   :class="[
@@ -135,80 +130,47 @@
                 </span>
                 <span class="s-table-group-cell-count">({{ getGroupLeafCount(item.row) }})</span>
               </span>
+              <CellEditor
+                v-else-if="editingApi && isCellEditing(item.editMemoKey, entry.column.id)"
+                :record="editingApi.resolvePatchedRecord(entry.row.id, item.row.original)"
+                :row-key="item.publicRowKey"
+                :row-index="item.index"
+                :column-id="entry.column.id"
+                :raw-column="getRawColumn(entry.column.id)"
+                :editor-type="getEditorType(entry.column.id)"
+                :commit-on-blur="editingApi.commitOnBlur"
+                :get-draft-value="editingApi.getDraftValue"
+                :get-validation-error="editingApi.getValidationError"
+                :on-set-value="editingApi.onSetValue"
+                :on-commit="editingApi.onCommit"
+                :on-cancel="editingApi.onCancel"
+                :on-navigate-after-commit="editingApi.onNavigateAfterCommit"
+              >
+                <template v-if="$slots.cellEditor" #editor="scope">
+                  <slot name="cellEditor" v-bind="scope" />
+                </template>
+              </CellEditor>
+              <template
+                v-else-if="
+                  isPlainTextCell(entry.column.id) &&
+                  !entry.getIsAggregated?.() &&
+                  !entry.getIsPlaceholder?.()
+                "
+                >{{ formatPlainCellValue(getDisplayCellValue(entry)) }}</template
+              >
+              <CachedCellContent v-else :state="getCellRenderState(entry, item)" />
             </td>
-            <td
-              v-else-if="isSimpleCell(entry.column.id)"
-              :class="[
-                's-table-cell',
-                getFixedClassName(entry.column.id),
-                cellRangeEnabled ? getRangeClasses(entry, item) : undefined,
-                bodyCellClass,
-                getCustomCellAttrs(entry, item.index)?.class,
-                {
-                  's-table-cell-ellipsis': isEllipsisColumn(entry.column.id),
-                  's-table-cell-auto-height': isAutoHeightColumn(entry.column.id),
-                  's-table-cell-last': entry.column.id === lastVisibleColumnId,
-                },
-              ]"
-              v-bind="getCustomCellAttrs(entry, item.index)?.attrs"
-              :style="[
-                getFixedStyle(entry.column.id),
-                getAlignStyle(entry.column.id),
-                getTreeIndentStyle(entry, item.row),
-                bodyCellStyle,
-                getCustomCellAttrs(entry, item.index)?.style,
-              ]"
-              :data-row-index="item.index"
-              :data-col-index="getColIndex(entry.column.id)"
-              :data-row-id="entry.row.id"
-              :data-column-id="entry.column.id"
-              :tabindex="keyboardNavigation ? -1 : undefined"
-            >
-              <CachedCellContent :state="getCellRenderState(entry, item)" />
-            </td>
-            <BodyCell
-              v-else
-              :cell="entry"
-              :record="item.row.original"
-              :row-key="item.publicRowKey"
-              :row-index="item.index"
-              :col-index="getColIndex(entry.column.id)"
-              :fixed-class-name="getFixedClassName(entry.column.id)"
-              :is-last-column="entry.column.id === lastVisibleColumnId"
-              :fixed-style="getFixedStyle(entry.column.id)"
-              :align-style="getAlignStyle(entry.column.id)"
-              :tree-indent-style="getTreeIndentStyle(entry, item.row)"
-              :range-classes="cellRangeEnabled ? getRangeClasses(entry, item) : undefined"
-              :resolve-cell-props="bodyColumnFeatures.onCellMap.get(entry.column.id)"
-              :body-cell-class="bodyCellClass"
-              :body-cell-style="bodyCellStyle"
-              :editing="isCellEditing(item.editMemoKey, entry.column.id)"
-              :edit-value="item.editMemoKey?.values[entry.column.id]"
-              :editor-type="getEditorType(entry.column.id)"
-              :commit-on-blur="editingApi?.commitOnBlur"
-              :raw-column="getRawColumn(entry.column.id)"
-              :focusable="keyboardNavigation"
-              :on-set-edit-value="editingApi?.onSetValue"
-              :on-commit-edit="editingApi?.onCommit"
-              :on-cancel-edit="editingApi?.onCancel"
-              :cell-render-state="getCellRenderState(entry, item)"
-              :custom-attrs="getCustomCellAttrs(entry, item.index)"
-              :ellipsis="isEllipsisColumn(entry.column.id)"
-              :auto-height="isAutoHeightColumn(entry.column.id)"
-            >
-              <template v-if="$slots.cellEditor" #editor="scope">
-                <slot name="cellEditor" v-bind="scope" />
-              </template>
-            </BodyCell>
           </template>
         </template>
       </tr>
       <tr
-        v-if="props.renderExpandedRow && item.flags & ROW_FLAG_EXPANDED"
+        v-if="$slots.expandedRowRender && item.flags & ROW_FLAG_EXPANDED"
         :ref="item.expandedRef"
-        class="s-table-expanded-row"
+        :role="virtualApi?.enabled ? 'row' : undefined"
+        :class="['s-table-expanded-row', { 's-table-expanded-row-virtual': item.expandedStyle }]"
+        :style="item.expandedStyle"
       >
-        <td :colspan="colSpan" class="s-table-expanded-cell">
+        <td :key="item.key" :colspan="colSpan" class="s-table-expanded-cell">
           <slot
             name="expandedRowRender"
             :record="item.row.original"
@@ -218,16 +180,6 @@
         </td>
       </tr>
     </template>
-    <tr
-      v-if="virtualApi?.enabled && virtualApi.bottomSpacerHeight > 0 && bottomRows.length === 0"
-      aria-hidden="true"
-    >
-      <td
-        :colspan="colSpan"
-        class="s-table-cell s-table-virtual-spacer-cell"
-        :style="{ height: virtualApi.bottomSpacerHeight + 'px', contain: 'strict' }"
-      />
-    </tr>
     <Tooltip
       :open="tooltipOpen"
       :reference="tooltipTarget"
@@ -237,32 +189,36 @@
   </tbody>
 </template>
 <script lang="ts" setup generic="TData extends RowData = RowData">
-import { computed, proxyRefs, toRefs, useTemplateRef, type CSSProperties } from 'vue';
+import { computed, proxyRefs, toRefs, useTemplateRef, watch } from 'vue';
 import Empty from '../empty/index.vue';
-import type { Row, RowData, TableFeatures } from '@tanstack/vue-table';
-import type { BodyEditingApi, BodyVirtualApi, STableSlots } from '../../types';
+import type { Cell, Row, RowData, TableFeatures } from '@tanstack/vue-table';
+import type {
+  BodyEditingApi,
+  BodyVirtualApi,
+  STableRenderedColumn,
+  STableSlots,
+} from '../../types';
 import { injectTableBodyContext, injectTablePresentationContext } from '../../context/table';
 import { useLocales } from '../../locales/useLocales';
 import { createFixedColumnStyleAccessors } from '../../utils/columnMetrics';
+import { useFlipDropAnimation } from '../../utils/useFlipAnimation';
 import { useBodyCellAttrs } from './useBodyCellAttrs';
 import { useBodyTooltip } from './useBodyTooltip';
-import { useFlipDropAnimation } from '../../interaction/useFlipAnimation';
-import BodyCell from './BodyCell.vue';
+import CellEditor from './CellEditor.vue';
 import CachedCellContent from './CachedCellContent';
-import { useBodyEventDelegation, type BodyEventMap } from './useBodyEventDelegation';
+import { useBodyEventDelegation } from './useBodyEventDelegation';
 import { useBodyRowRendering } from './useBodyRowRendering';
 import { useBodyRowDragGesture } from './useBodyRowDragGesture';
 import { useBodyCellRenderState } from './useBodyCellRenderState';
 import { usePinnedRowMeasurements } from './usePinnedRowMeasurements';
-import type { STableRenderedColumn } from '../../types';
-import ExpandIcon from '../icon/ExpandIcon.vue';
+import { ExpandIcon } from '../icon';
 import { createCellRangePresentation } from './useCellRangePresentation';
 import { useRowRenderItems, ROW_FLAG_EXPANDED, ROW_FLAG_GROUPED } from './useRowRenderItems';
 import { useBodyColumnFeatures } from './useBodyColumnFeatures';
 import { useEditingFocus } from './useEditingFocus';
 import { Tooltip } from '../../ui/tooltip';
 
-/** 虚拟滚动 API（父层预计算直传，保持热路径稳定性）。 */
+/** 仅保留驱动渲染窗口的 9 个核心数据 props；配置、回调与事件均由 TableBodyContext 注入。 */
 const props = withDefaults(
   defineProps<{
     rows?: Row<TableFeatures, TData>[];
@@ -270,48 +226,10 @@ const props = withDefaults(
     centerRows?: Row<TableFeatures, TData>[];
     bottomRows?: Row<TableFeatures, TData>[];
     colSpan?: number;
-    /** 虚拟滚动 API（enabled / items / spacers / 测量函数）。 */
     virtualApi?: BodyVirtualApi;
-    /** 编辑 API（状态快照 / 提交 / 取消）。 */
-    editingApi?: BodyEditingApi;
-    /** 行点击回调（row 模式）。 */
-    /** 可见列 ID 列表（用于列索引查找）。 */
+    editingApi?: BodyEditingApi<TData>;
     visibleColumnIds?: string[];
-    /** 树节点每层缩进宽度；未启用树形数据时为 undefined。 */
-    treeIndentSize?: number;
-    /** 仅在叶子列单元格渲染器变化时更新的稳定 token。 */
-    cellRenderToken?: ReadonlyMap<string, readonly unknown[]>;
-    /** 数据数组身份变化时失效 Cell context；普通表格状态变化保持稳定。 */
-    dataSourceToken?: readonly TData[];
-    /** 行拖拽排序动画配置；false 表示关闭，对象可自定义时长与缓动。 */
-    animateRowDrag?: import('../../utils/dragAnimation').ResolvedDragAnimation;
-    /** 是否渲染详情兄弟行。 */
-    renderExpandedRow?: boolean;
-    rowClassName?: string | ((record: TData, rowIndex: number) => string | undefined);
-    rowStyle?: CSSProperties | ((record: TData, rowIndex: number) => CSSProperties | undefined);
-    customRow?: (record: TData, rowIndex: number) => Record<string, unknown> | undefined;
-    customCell?: (
-      record: TData,
-      rowIndex: number,
-      column: import('../../types').STableColumn<TData>
-    ) => Record<string, unknown> | undefined;
-    isRowSelected?: (row: Row<TableFeatures, TData>) => boolean;
     renderedColumns?: STableRenderedColumn[];
-    keyboardNavigation?: boolean;
-    fixedHeader?: boolean;
-    ignoreCellKey?: boolean;
-    rowDragTrigger?: 'handle' | 'row';
-    /** 整行拖拽权限；仅 trigger=row 时消费，用于同步禁用态。 */
-    canRowDrag?: (rowIndex: number) => boolean;
-    onRowDragStart?: (rowIndex: number, event: DragEvent) => boolean | void;
-    /** Tab / Shift+Tab 跨单元格移动；返回 false 时交给浏览器离开表格。 */
-    onTabNavigate?: (rowIndex: number, columnIndex: number, backwards: boolean) => boolean;
-    /** 虚拟窗口边缘的跨窗口单元格导航。 */
-    onNavigateCell?: (
-      rowIndex: number,
-      columnIndex: number,
-      direction: 'up' | 'down' | 'left' | 'right'
-    ) => boolean;
   }>(),
   {
     rows: () => [],
@@ -322,24 +240,21 @@ const props = withDefaults(
     virtualApi: undefined,
     editingApi: undefined,
     visibleColumnIds: () => [],
-    cellRenderToken: () => new Map(),
-    dataSourceToken: () => [],
-    animateRowDrag: false,
-    renderExpandedRow: false,
     renderedColumns: () => [],
-    keyboardNavigation: true,
-    fixedHeader: false,
   }
 );
 
+defineSlots<Pick<STableSlots<TData>, 'empty' | 'expandedRowRender' | 'cellEditor' | 'groupRow'>>();
+
 // Context 只在顶层解包 Ref，避免把列、样式和 TanStack 对象递归代理成深层 Proxy。
 const tablePresentationContext = injectTablePresentationContext<TData>();
+const bodyContext = injectTableBodyContext<TData>();
 const getPopupContainer = tablePresentationContext.getPopupContainer;
 const tableCtx = proxyRefs(tablePresentationContext);
-const ctx = proxyRefs(injectTableBodyContext());
+const ctx = proxyRefs(bodyContext);
 const locale = useLocales();
 const tbodyRef = useTemplateRef<HTMLTableSectionElement>('tbodyRef');
-const { topRows, bottomRows, fixedHeader } = toRefs(props);
+const { topRows, bottomRows } = toRefs(props);
 
 /** 主行共用稳定函数 ref，避免虚拟窗口每次变化都让仍在屏内的行重复注销和测量。 */
 const mainElementRef = (el: unknown) => props.virtualApi?.measureElement(el as Element | null);
@@ -356,15 +271,11 @@ const getExpandedElementRef = (row: Row<TableFeatures, TData>) => {
   return elementRef;
 };
 
-defineSlots<Pick<STableSlots<TData>, 'empty' | 'expandedRowRender' | 'cellEditor' | 'groupRow'>>();
-
-const emit = defineEmits<BodyEventMap<TData>>();
-
-const { getPinnedStyle } = usePinnedRowMeasurements({
+const { getPinnedStyle, topPinnedHeight } = usePinnedRowMeasurements({
   tbodyRef,
   topRows,
   bottomRows,
-  fixedHeader,
+  fixedHeader: bodyContext.fixedHeader,
   enabled: computed(() => topRows.value.length > 0 || bottomRows.value.length > 0),
 });
 
@@ -374,23 +285,79 @@ const { getRangeClasses, getRowRangeMemoKey } = createCellRangePresentation<TDat
   getFocusedCell: () => ctx.getFocusedCell(),
 });
 
+const rowRenderItemsProps = {
+  get topRows() {
+    return props.topRows;
+  },
+  get centerRows() {
+    return props.centerRows;
+  },
+  get bottomRows() {
+    return props.bottomRows;
+  },
+  get virtualApi() {
+    return props.virtualApi;
+  },
+  get editingApi() {
+    return props.editingApi;
+  },
+  get rowClassName() {
+    return ctx.rowClassName;
+  },
+  get rowStyle() {
+    return ctx.rowStyle;
+  },
+  get customRow() {
+    return ctx.customRow;
+  },
+  get isRowSelected() {
+    return ctx.isRowSelected;
+  },
+  get rowDragTrigger() {
+    return ctx.rowDragTrigger;
+  },
+  get canRowDrag() {
+    return ctx.canRowDrag;
+  },
+};
+
 const { renderItems } = useRowRenderItems<TData>({
-  props,
+  props: rowRenderItemsProps,
   getDragRowFromIndex: () => ctx.dragRowFromIndex,
   getDragRowOverIndex: () => ctx.dragRowOverIndex,
   getDropPosition: () => ctx.dragRowDropPosition,
   getDragSourceRowIds: () => ctx.dragRowSourceIds,
   getPinnedStyle,
+  getTopPinnedHeight: () => topPinnedHeight.value,
   getRowRangeMemoKey,
   mainElementRef,
   getExpandedElementRef,
 });
 
-const renderedCenterCount = computed(() =>
-  props.virtualApi?.enabled ? props.virtualApi.items.length : props.centerRows.length
+// 动态行高 + DOM 行池复用下，同一 <tr> 被新行复用时不会重新触发函数 ref，
+// 在 post 阶段仅对 data-row-id 发生切换的池槽补测一次实际高度。
+const measuredRowIdByElement = new WeakMap<HTMLElement, string>();
+watch(
+  renderItems,
+  () => {
+    const virtualApi = props.virtualApi;
+    if (!virtualApi?.enabled || virtualApi.fixedRowHeight != null) return;
+    const body = tbodyRef.value;
+    if (!body) return;
+    const rowElements = body.querySelectorAll<HTMLElement>(
+      ':scope > tr.s-table-row-virtual[data-index]'
+    );
+    for (let i = 0; i < rowElements.length; i++) {
+      const el = rowElements[i]!;
+      const rowId = el.getAttribute('data-row-id') ?? '';
+      if (measuredRowIdByElement.get(el) === rowId) continue;
+      measuredRowIdByElement.set(el, rowId);
+      virtualApi.measureElement(el);
+    }
+  },
+  { flush: 'post' }
 );
 
-/** 可见叶子列的最后一列；横向虚拟化时用于隐藏滚动边缘残留的内部边框。 */
 const lastVisibleColumnId = computed(() => props.visibleColumnIds.at(-1));
 
 const { getFixedClassName, getFixedStyle } = createFixedColumnStyleAccessors(
@@ -398,7 +365,6 @@ const { getFixedClassName, getFixedStyle } = createFixedColumnStyleAccessors(
   'body'
 );
 
-// 行渲染辅助逻辑（树缩进、列索引、分组行、可见单元格）见 useBodyRowRendering。
 const {
   getTreeIndentStyle,
   getColIndex,
@@ -407,11 +373,26 @@ const {
   getGroupRowContext,
   getRenderedCells,
 } = useBodyRowRendering<TData>({
-  props,
+  props: {
+    get renderedColumns() {
+      return props.renderedColumns;
+    },
+    get visibleColumnIds() {
+      return props.visibleColumnIds;
+    },
+    get treeIndentSize() {
+      return ctx.treeIndentSize;
+    },
+    get cellRenderToken() {
+      return ctx.cellRenderToken;
+    },
+    get dataSourceToken() {
+      return ctx.dataSourceToken;
+    },
+  },
   getColumnById: (columnId) => tableCtx.getColumnById(columnId),
 });
 
-// 整行拖拽手势（起点记录 / 附带 click 抑制）见 useBodyRowDragGesture。
 const {
   rememberRowDragOrigin,
   clearRowDragOrigin,
@@ -421,8 +402,8 @@ const {
 } = useBodyRowDragGesture({
   tbodyRef,
   onRowDragEnd: () => ctx.onRowDragEnd(),
-  trigger: () => props.rowDragTrigger,
-  onRowDragStart: (rowIndex, event) => props.onRowDragStart?.(rowIndex, event),
+  trigger: () => ctx.rowDragTrigger,
+  onRowDragStart: (rowIndex, event) => ctx.onRowDragStart(rowIndex, event),
 });
 
 const {
@@ -437,50 +418,72 @@ const {
 } = useBodyEventDelegation<TData>({
   getRows: () => props.rows,
   getColumnIndex: getColIndex,
-  getKeyboardNavigation: () => props.keyboardNavigation,
+  getKeyboardNavigation: () => ctx.keyboardNavigation,
   getCellRangeEnabled: () => ctx.cellRangeEnabled,
-  getFocusedCell: () => ctx.getFocusedCell(),
+  getFocusedCell: bodyContext.getFocusedCell,
   getDragRowFromIndex: () => ctx.dragRowFromIndex,
   consumeDragClick: consumeRowDragClick,
-  onCellRangeMousedown: (rowId, columnId, event) =>
-    ctx.onCellRangeMousedown(rowId, columnId, event),
-  onCellRangeMouseenter: (rowId, columnId, event) =>
-    ctx.onCellRangeMouseenter(rowId, columnId, event),
-  onCellRangeSelectAll: () => ctx.onCellRangeSelectAll(),
-  onCellRangeMove: (direction) => ctx.onCellRangeMove(direction),
-  onCellRangeExtend: (direction) => ctx.onCellRangeExtend(direction),
-  onCellRangeExtendToEdge: (direction) => ctx.onCellRangeExtendToEdge(direction),
-  onCellRangeClear: () => ctx.onCellRangeClear(),
-  onTabNavigate: (rowIndex, columnIndex, backwards) =>
-    props.onTabNavigate?.(rowIndex, columnIndex, backwards) ?? false,
-  onBoundaryNavigate: (rowIndex, columnIndex, direction) =>
-    props.onNavigateCell?.(rowIndex, columnIndex, direction) ?? false,
-  onRowDragOver: (rowIndex, event) => ctx.onRowDragOver(rowIndex, event),
-  emit,
+  onCellRangeMousedown: bodyContext.onCellRangeMousedown,
+  onCellRangeMouseenter: bodyContext.onCellRangeMouseenter,
+  onCellRangeContextMenu: bodyContext.onCellRangeContextMenu,
+  onCellRangeSelectAll: bodyContext.onCellRangeSelectAll,
+  onCellRangeMove: bodyContext.onCellRangeMove,
+  onCellRangeExtend: bodyContext.onCellRangeExtend,
+  onCellRangeExtendToEdge: bodyContext.onCellRangeExtendToEdge,
+  onCellRangeClear: bodyContext.onCellRangeClear,
+  onTabNavigate: bodyContext.onTabNavigate,
+  onBoundaryNavigate: bodyContext.onNavigateCell,
+  onStartKeyboardEdit: bodyContext.onStartKeyboardEdit,
+  onClearKeyboardEdit: bodyContext.onClearKeyboardEdit,
+  onRowDragOver: bodyContext.onRowDragOver,
+  emit: bodyContext.onBodyEvent,
 });
 
-/** 是否启用框选（cell 或 row 模式）。关闭时热路径完全不进入 range class 计算。 */
 const cellRangeEnabled = computed(() => ctx.cellRangeEnabled);
 
-const { bodyColumnFeatures, getAlignStyle, isSimpleCell } = useBodyColumnFeatures<TData>({
+const { getAlignStyle, isPlainTextCell, hasSpanning } = useBodyColumnFeatures<TData>({
   getVisibleColumnIds: () => props.visibleColumnIds,
   getColumnById: (columnId) => tableCtx.getColumnById(columnId),
 });
 
+const formatPlainCellValue = (value: unknown): string =>
+  value === null || value === undefined ? '' : String(value);
+
+const getDisplayCellValue = (cell: {
+  row: { id: string };
+  column: { id: string };
+  getValue: () => unknown;
+}) =>
+  props.editingApi
+    ? props.editingApi.getCellValue(cell.row.id, cell.column.id, () => cell.getValue())
+    : cell.getValue();
+
 const { bodyCellClass, bodyCellStyle, getCustomCellAttrs } = useBodyCellAttrs<TData>({
-  getCustomCell: () => props.customCell,
+  getCustomCell: () => ctx.customCell,
   getColumnById: (columnId) => tableCtx.getColumnById(columnId),
   getBodyCellClass: () => tableCtx.classes?.bodyCell,
   getBodyCellStyle: () => tableCtx.styles?.bodyCell,
 });
 
-const getEditorType = (columnId: string) => tableCtx.getColumnById(columnId)?.editor ?? 'text';
-const getRawColumn = (columnId: string) => tableCtx.getColumnById(columnId);
+/** 合并 customCell 与内置单元格合并（colspan/rowspan）；无合并列时零额外对象分配。 */
+const getMergedCellAttrs = (
+  cell: Cell<TableFeatures, TData>,
+  rowIndex: number
+): Record<string, unknown> | undefined => {
+  const custom = getCustomCellAttrs(cell, rowIndex)?.attrs;
+  if (!hasSpanning.value) return custom;
+  const colSpan = cell.getColSpan();
+  const rowSpan = cell.getRowSpan();
+  if (colSpan <= 1 && rowSpan <= 1) return custom;
+  const merged: Record<string, unknown> = custom ? { ...custom } : {};
+  if (colSpan > 1) merged.colspan = colSpan;
+  if (rowSpan > 1) merged.rowspan = rowSpan;
+  return merged;
+};
 
-/**
- * 捕获阶段同时记录拖拽起点并交给框选逻辑：拖拽句柄与可拖拽控件由框选排除规则
- * 跳过，避免拖拽手势顺带选中整行单元格。
- */
+const getRawColumn = (columnId: string) => tableCtx.getColumnById(columnId);
+const getEditorType = (columnId: string) => getRawColumn(columnId)?.editor ?? 'text';
+
 const handleBodyMousedownCapture = (event: MouseEvent) => {
   rememberRowDragOrigin(event);
   handleBodyMousedown(event);
@@ -495,27 +498,44 @@ const isAutoHeightColumn = (columnId: string) => {
 const { tooltipTarget, tooltipContent, tooltipOpen, handleTooltipOver, handleTooltipOut } =
   useBodyTooltip<TData>({ tbodyRef, props, getColumnById: getRawColumn });
 
+const cellRenderStateProps = {
+  get cellRenderToken() {
+    return ctx.cellRenderToken;
+  },
+  get dataSourceToken() {
+    return ctx.dataSourceToken;
+  },
+  get visibleColumnIds() {
+    return props.visibleColumnIds;
+  },
+  get ignoreCellKey() {
+    return ctx.ignoreCellKey;
+  },
+  get editingApi() {
+    return props.editingApi;
+  },
+};
+
 const { getCellRenderState, isCellEditing } = useBodyCellRenderState<TData>({
-  getProps: () => props,
+  getProps: () => cellRenderStateProps,
 });
 
 useEditingFocus({
-  getEditingState: () => props.editingApi?.state ?? null,
+  getEditingTarget: () => props.editingApi?.target ?? null,
   getVirtualItems: () => props.virtualApi?.items ?? [],
   tbodyRef,
 });
-
-// ==================== 行拖拽排序动画（FLIP） ====================
 
 const { handleDrop: handleRowDrop } = useFlipDropAnimation({
   containerRef: tbodyRef,
   selector: '.s-table-row[data-row-key]',
   axis: 'y',
   getKey: (el) => el.dataset.rowKey,
-  duration: props.animateRowDrag ? props.animateRowDrag.duration : undefined,
-  easing: props.animateRowDrag ? props.animateRowDrag.easing : undefined,
+  duration: ctx.animateRowDrag ? ctx.animateRowDrag.duration : undefined,
+  easing: ctx.animateRowDrag ? ctx.animateRowDrag.easing : undefined,
   canAnimate: () =>
-    Boolean(props.animateRowDrag) &&
+    Boolean(ctx.animateRowDrag) &&
+    !props.virtualApi?.enabled &&
     ctx.dragRowFromIndex >= 0 &&
     ctx.dragRowOverIndex >= 0 &&
     ctx.dragRowFromIndex !== ctx.dragRowOverIndex,

@@ -115,7 +115,7 @@ for (const theme of ['light', 'dark'] as const) {
       .toBe(true);
     await expect(popup).toHaveCSS(
       'background-color',
-      theme === 'dark' ? 'rgb(20, 20, 20)' : 'rgb(255, 255, 255)'
+      theme === 'dark' ? 'rgb(31, 31, 31)' : 'rgb(255, 255, 255)'
     );
     if (compareScreenshots) {
       await expect(popup).toHaveScreenshot(`critical-filter-${theme}.png`, screenshotOptions);
@@ -231,6 +231,8 @@ test('fixed columns: virtual wide table while horizontally scrolled', async ({
       element ? getComputedStyle(element).backgroundColor : null;
     return {
       container: r(container),
+      containerClientBottom:
+        container.getBoundingClientRect().top + container.clientTop + container.clientHeight,
       scrollLeft: container.scrollLeft,
       scrollWidth: container.scrollWidth,
       clientWidth: container.clientWidth,
@@ -267,11 +269,11 @@ test('fixed columns: virtual wide table while horizontally scrolled', async ({
   // 固定右列必须贴在容器右侧且不透明
   expect(data.tail?.right).toBeCloseTo(data.container!.right, 0);
   expect(data.tailBg).not.toMatch(/rgba\([^)]*,\s*0(?:\.\d+)?\)/);
-  // 非 bordered 表格的滚动叠层应当出现且与容器同高
+  // 滚动叠层应当出现、顶部贴齐容器且底部停在横向滚动条上方（不压盖滚动条轨道）
   expect(data.leftShadow).not.toBeNull();
   expect(data.rightShadow).not.toBeNull();
   expect(data.leftShadow!.top).toBeCloseTo(data.container!.top, 0);
-  expect(Math.abs(data.leftShadow!.bottom - data.container!.bottom)).toBeLessThanOrEqual(1);
+  expect(Math.abs(data.leftShadow!.bottom - data.containerClientBottom)).toBeLessThanOrEqual(1);
 
   // 非固定列此时已被滚动到左侧负坐标，固定列只需保持不透明即可遮挡穿透内容。
   if (data.firstScrolledCellLeft) {

@@ -15,18 +15,17 @@
     overflow: auto;
     flex: 1; // 高度受限时自动填充剩余空间
     min-height: 0; // 允许 flex 子元素缩小到 0，触发滚动
-    scrollbar-width: thin;
-    scrollbar-color: var(--s-color-border-control) transparent;
 
     // 容器可聚焦以支持键盘滚动，需要可见焦点反馈。
     &:focus-visible {
-      outline: var(--s-focus-ring-width) solid var(--s-primary-color);
+      outline: var(--s-focus-ring-width) solid var(--_s-primary-text);
       outline-offset: calc(-1 * var(--s-focus-ring-width));
     }
   }
 
-  // 滚动触底指示器
-  // 阴影脱离表头和表体单元格，只保留每侧一个绘制层，避免随行数增加伪元素数量。
+  // 滚动壳层与固定列阴影叠层：
+  // 阴影脱离表头和表体单元格，只保留每侧一个绘制层，避免随行数增加伪元素数量，
+  // 且 bordered 与非 bordered 模式统一由横向滚动状态驱动，无滚动时绝不显示常驻灰影。
   &-scroll-shell {
     position: relative;
     display: flex;
@@ -39,11 +38,11 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    // 收窄渐变宽度：阴影只表达固定列与滚动内容的分隔，不再形成大面积暗带。
-    width: 6px;
+    width: 8px;
     pointer-events: none;
     // overlay 需要覆盖固定表头的背景，但保留给列调整手柄更高的交互层级。
     z-index: calc(var(--s-z-index-header) + 1);
+    animation: s-table-shadow-in 140ms var(--s-ease-out);
 
     &-left {
       background: linear-gradient(to right, var(--s-color-shadow-fixed), transparent);
@@ -54,7 +53,7 @@
     }
   }
 
-  // 触底检测哨兵：贴在表格内容末尾的 1px 透明块，由 useSTableScroll 的
+  // 触底检测哨兵：贴在表格内容末尾的 1px 透明块，由 useScroll 的
   // IntersectionObserver 观察；本身不产生可见内容，也不响应指针。
   &-scroll-bottom-sentinel {
     height: 1px;
@@ -101,8 +100,8 @@
   // 行拖拽中
   &-row-dragging {
     user-select: none;
-    // 拖拽期间指针始终悬停在落点行上，hover 底色（#f7f7f7）与 1px 分隔线（#f0f0f0）
-    // 几乎同色，会让边框看起来消失。拖拽期间冻结 hover 底色，保持与普通行一致。
+    // 拖拽期间指针始终悬停在落点行上，hover 底色与 1px 分隔线接近会让边框看起来消失。
+    // 拖拽期间冻结 hover 底色，保持与普通行一致。
     --s-color-bg-row-hover: var(--s-color-bg-cell);
     --s-color-bg-row-striped-hover: var(--s-color-bg-row-striped);
     --s-color-bg-row-selected-hover: var(--s-color-bg-row-selected);
@@ -132,19 +131,23 @@
     -webkit-user-select: none;
     touch-action: none;
     transition:
-      color var(--s-duration-normal) var(--s-ease-out),
-      background-color var(--s-duration-normal) var(--s-ease-out),
-      box-shadow var(--s-duration-normal) var(--s-ease-out);
+      color var(--s-duration-fast) var(--s-ease-out),
+      background-color var(--s-duration-fast) var(--s-ease-out),
+      box-shadow var(--s-duration-fast) var(--s-ease-out);
 
     &:hover {
-      color: var(--s-primary-color);
-      background-color: var(--s-color-bg-hover);
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--s-primary-color) 12%, transparent);
+      color: var(--s-color-text);
+      background-color: var(--s-color-bg-elevated);
+      box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.05),
+        0 2px 6px rgba(0, 0, 0, 0.08);
     }
 
     &:active {
       cursor: grabbing;
-      background-color: var(--s-color-bg-active);
+      color: var(--s-color-text);
+      background-color: var(--s-color-bg-elevated);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
     }
 
     svg {
@@ -187,27 +190,44 @@
   &-bordered {
     .@{prefix}-container {
       border: 1px solid var(--s-color-border);
+      border-radius: var(--s-table-radius, var(--s-radius-lg));
       background-color: var(--s-color-bg-cell);
     }
+
+    // bordered 模式存在页脚时，将页脚与主表外框无缝拼接成一体化圆角框体，避免断层与双底线。
+    &:has(> .@{prefix}-footer) .@{prefix}-container {
+      border-bottom: none;
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    > .@{prefix}-footer {
+      border: 1px solid var(--s-color-border);
+      border-end-start-radius: var(--s-table-radius, var(--s-radius-lg));
+      border-end-end-radius: var(--s-table-radius, var(--s-radius-lg));
+    }
+
     .@{prefix}-header {
       tr th::before {
         display: none;
       }
     }
-    .@{prefix}-header,
-    .@{prefix}-body,
-    .@{prefix}-summary {
+
+    :is(.@{prefix}-header, .@{prefix}-body, .@{prefix}-summary) {
       .@{prefix}-cell {
-        border-inline-end: 1px solid var(--s-color-border);
+        border-inline-end: 1px solid var(--s-color-border-secondary);
       }
+
       .@{prefix}-cell-fixed-left,
       .@{prefix}-cell-fixed-right {
         border-inline-end: none;
       }
-      // 紧邻 fixed-right 列的前一个单元格去掉右边框，避免与 inset shadow 重叠
-      .@{prefix}-cell:not(.@{prefix}-cell-fixed-right):has(+ .@{prefix}-cell-fixed-right) {
+
+      // 紧邻右固定边界列的前一个普通单元格去掉右边框，避免与右固定列 inset 线叠成 2px。
+      .@{prefix}-cell:not(.@{prefix}-cell-fixed-right):has(+ .@{prefix}-cell-fixed-right-first) {
         border-inline-end: none;
       }
+
       // 列虚拟化时最后一个真实列未必是 :last-child（其后还有 spacer），
       // 用列模型标记兜底，避免滚动边缘残留内部边框。
       tr > :last-child,
@@ -215,35 +235,70 @@
         border-inline-end: none;
       }
     }
+
     .@{prefix}-body {
-      tr:last-child {
+      tr:last-child:not(.@{prefix}-row-virtual):not(.@{prefix}-virtual-track) {
         .@{prefix}-cell {
           border-bottom: none;
         }
       }
     }
-    // bordered 模式下固定列使用 inset shadow 模拟边框
+
+    // bordered 模式下固定列通过独立槽位 --s-shadow-fixed-col 绘制内边框，
+    // 与固定行槽位 --s-shadow-pinned-row 正交叠加，交叉处永不互相覆盖。
     .@{prefix}-cell-fixed-left {
-      --s-fixed-inset-shadow: inset -1px 0 0 var(--s-color-border);
+      --s-shadow-fixed-col: inset -1px 0 0 var(--s-color-border-secondary);
     }
+
+    .@{prefix}-cell-fixed-left-last {
+      --s-shadow-fixed-col: inset -1px 0 0 var(--s-color-border);
+    }
+
     .@{prefix}-cell-fixed-right {
-      --s-fixed-inset-shadow: inset 1px 0 0 var(--s-color-border);
+      --s-shadow-fixed-col: inset 1px 0 0 var(--s-color-border-secondary);
+    }
+
+    .@{prefix}-cell-fixed-right-first {
+      --s-shadow-fixed-col: inset 1px 0 0 var(--s-color-border);
+    }
+  }
+
+  // 非 bordered 模式下给表头顶角赋予柔和圆角，与 Surely Vue / AntD 5 对齐。
+  &:not(.@{prefix}-bordered) {
+    .@{prefix}-header {
+      tr:first-child th:first-child {
+        border-start-start-radius: var(--s-table-radius, var(--s-radius-lg));
+      }
+
+      tr:first-child th:last-child,
+      tr:first-child th.@{prefix}-cell-last {
+        border-start-end-radius: var(--s-table-radius, var(--s-radius-lg));
+      }
+    }
+  }
+
+  // 存在汇总栏（Summary / ColumnFooter）时，隐藏非虚拟表体末行底边框，
+  // 由汇总栏顶部单条 --s-color-border 承担分隔，彻底消除 2px 双线叠加。
+  & table:has(> .@{prefix}-summary) > .@{prefix}-body {
+    tr:last-child:not(.@{prefix}-row-virtual):not(.@{prefix}-virtual-track) .@{prefix}-cell {
+      border-bottom: none;
     }
   }
 
   &-striped {
     .@{prefix}-body {
+      // 按逻辑行索引奇偶（.s-table-row-even）渲染斑马纹，虚拟行池复用与展开行插入均不闪烁。
       // 选中行与分组行拥有更高的状态层级，斑马纹不得覆盖它们。
-      tr:nth-child(even):not(.@{prefix}-row-selected):not(.@{prefix}-row-grouped) {
-        .@{prefix}-cell {
+      tr.@{prefix}-row-even:not(.@{prefix}-row-selected):not(.@{prefix}-row-grouped) {
+        .@{prefix}-cell:not(.@{prefix}-cell-editing, .@{prefix}-cell-range-selected) {
           --s-table-cell-bg: var(--s-color-bg-row-striped);
           background-color: var(--s-table-cell-bg);
         }
       }
       // 仅偶数行使用斑马纹 hover 色；奇数行保留普通行 hover，避免整表 hover 色一致后
       // 与斑马纹底色失去层次。
-      tr:nth-child(even):not(.@{prefix}-row-selected):not(.@{prefix}-row-grouped):hover {
-        .@{prefix}-cell {
+      tr.@{prefix}-row-even:not(.@{prefix}-row-selected):not(.@{prefix}-row-grouped):hover {
+        .@{prefix}-cell:not(.@{prefix}-cell-editing, .@{prefix}-cell-range-selected) {
           --s-table-cell-bg: var(--s-color-bg-row-striped-hover);
           background-color: var(--s-table-cell-bg);
         }
@@ -259,46 +314,212 @@
     border-spacing: 0;
   }
 
-  &-small {
-    --s-tree-indent-base: 12px;
+  // 空态垂直居中：表格存在固定高度时，让空态行占满表头与汇总栏之外的剩余可视空间。
+  // 非虚拟表保留 table 布局以维持 colgroup 列宽，表头/汇总栏行按内容高度贴边，
+  // 避免 display:table 将多余高度均分给 thead/tfoot。
+  & table:not(.@{prefix}-virtual-y):has(> .@{prefix}-body > .@{prefix}-empty-row) {
+    height: 100%;
 
-    .@{prefix}-header,
-    .@{prefix}-body,
-    .@{prefix}-summary {
-      .@{prefix}-cell {
-        padding: 6px 12px;
-        font-size: 12px;
-        line-height: 1.4;
+    > .@{prefix}-header > tr,
+    > .@{prefix}-summary > tr {
+      height: 1px;
+    }
+  }
+
+  // 空态占满容器高度时，1px 触底哨兵负边距收回，避免诱发多余 1px 纵向滚动条。
+  & table:has(> .@{prefix}-body > .@{prefix}-empty-row) + .@{prefix}-scroll-bottom-sentinel {
+    margin-top: -1px;
+  }
+
+  // ==================== 纵向虚拟化 CSS Grid + translate3d 引擎 ====================
+  // 脱离旧版 HTML table-layout，全表共享单一 --s-table-grid-cols 列轨道，
+  // 中心行使用 GPU 合成层 translate3d 与固定 DOM 行池，消除滚屏整表重排与白屏。
+  & table.@{prefix}-virtual-y {
+    display: block;
+
+    > .@{prefix}-header {
+      display: grid;
+      grid-template-columns: var(--s-table-grid-cols);
+      width: 100%;
+
+      > tr {
+        display: contents;
       }
+
+      > tr > th {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        grid-column: span var(--s-col-span, 1);
+        grid-row: span var(--s-row-span, 1);
+
+        > .@{prefix}-cell-inner {
+          width: 100%;
+        }
+      }
+    }
+
+    > .@{prefix}-body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      contain: layout style;
+
+      > .@{prefix}-empty-row {
+        display: flex;
+        flex: 1 0 auto;
+        width: 100%;
+        order: 1;
+
+        > .@{prefix}-empty-cell {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex: 1 0 auto;
+          width: 100%;
+        }
+      }
+
+      > .@{prefix}-virtual-track {
+        display: block;
+        flex: 0 0 auto;
+        width: 100%;
+        order: 1;
+        padding: 0;
+        border: 0;
+        pointer-events: none;
+        contain: strict;
+      }
+
+      > .@{prefix}-row {
+        display: grid;
+        grid-template-columns: var(--s-table-grid-cols);
+        width: 100%;
+        box-sizing: border-box;
+
+        > .@{prefix}-cell {
+          display: block;
+          min-width: 0;
+          align-content: center;
+        }
+
+        > .@{prefix}-group-row-cell {
+          grid-column: 1 / -1;
+        }
+      }
+
+      > .@{prefix}-row-pinned-top {
+        flex: 0 0 auto;
+        order: 0;
+      }
+
+      > .@{prefix}-row-pinned-bottom {
+        flex: 0 0 auto;
+        order: 2;
+      }
+
+      > .@{prefix}-row-virtual,
+      > .@{prefix}-expanded-row-virtual {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        transform: translate3d(0, var(--s-row-y, 0px), 0);
+        transition: none;
+        contain: layout style;
+      }
+
+      > .@{prefix}-expanded-row {
+        display: block;
+        width: 100%;
+
+        > .@{prefix}-expanded-cell {
+          display: block;
+          width: 100%;
+        }
+      }
+    }
+
+    > .@{prefix}-summary {
+      display: block;
+      width: 100%;
+
+      > .@{prefix}-summary-row {
+        display: grid;
+        grid-template-columns: var(--s-table-grid-cols);
+        width: 100%;
+
+        > .@{prefix}-cell {
+          display: block;
+          min-width: 0;
+          align-content: center;
+          grid-column: span var(--s-col-span, 1);
+        }
+      }
+    }
+  }
+
+  & table.@{prefix}-virtual-y:has(> .@{prefix}-body > .@{prefix}-empty-row) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+
+    > .@{prefix}-header,
+    > .@{prefix}-summary {
+      flex: 0 0 auto;
+    }
+
+    > .@{prefix}-body {
+      flex: 1 0 auto;
+    }
+  }
+
+  // 尺寸体系：展示态与内置编辑态共用 --s-cell-pad-y / --s-cell-pad-x，确保进入 / 退出编辑态零位移、零行高跳动（Zero CLS）。
+  &-small {
+    --s-tree-indent-base: 14px;
+    --s-cell-pad-y: 7px;
+    --s-cell-pad-x: 12px;
+    --s-cell-editor-height: 26px;
+    --s-cell-editing-pad-y: 3px;
+    --s-cell-editing-pad-x: 8px;
+
+    table {
+      font-size: 13px;
+      line-height: 1.45;
     }
   }
 
   &-middle {
     --s-tree-indent-base: 16px;
+    --s-cell-pad-y: 8px;
+    --s-cell-pad-x: 16px;
+    --s-cell-editor-height: 30px;
+    --s-cell-editing-pad-y: 3px;
+    --s-cell-editing-pad-x: 8px;
 
-    .@{prefix}-header,
-    .@{prefix}-body,
-    .@{prefix}-summary {
-      .@{prefix}-cell {
-        padding: 8px 16px;
-        font-size: 14px;
-        line-height: 1.5;
-      }
+    table {
+      font-size: 14px;
+      line-height: 1.5;
     }
   }
 
   &-large {
     --s-tree-indent-base: 20px;
+    --s-cell-pad-y: 12px;
+    --s-cell-pad-x: 20px;
+    --s-cell-editor-height: 38px;
+    --s-cell-editing-pad-y: 6px;
+    --s-cell-editing-pad-x: 12px;
 
-    .@{prefix}-header,
-    .@{prefix}-body,
-    .@{prefix}-summary {
-      .@{prefix}-cell {
-        padding: 12px 20px;
-        font-size: 16px;
-        line-height: 1.6;
-      }
+    table {
+      font-size: 16px;
+      line-height: 1.6;
     }
+  }
+
+  :is(.@{prefix}-header, .@{prefix}-body, .@{prefix}-summary) .@{prefix}-cell {
+    padding: var(--s-cell-pad-y) var(--s-cell-pad-x);
   }
 
   // 表头
@@ -313,7 +534,7 @@
     .@{prefix}-cell {
       --s-table-cell-bg: var(--s-color-bg-header);
       position: relative;
-      color: var(--s-color-text-secondary);
+      color: var(--s-color-text);
       font-weight: 600;
       background-color: var(--s-table-cell-bg);
       text-align: start;
@@ -326,6 +547,7 @@
       .s-table-cell-inner {
         display: flex;
         align-items: center;
+        gap: 2px;
       }
 
       &.s-table-cell-fixed-left,
@@ -333,14 +555,15 @@
         z-index: calc(var(--s-z-index-cell-fixed) + 1);
       }
     }
+
     tr th::before {
       content: '';
       position: absolute;
       top: 50%;
       inset-inline-end: 0;
       width: 1px;
-      height: 1.6em;
-      background-color: var(--s-color-border);
+      height: 1.4em;
+      background-color: var(--s-color-border-header-split);
       transform: translateY(-50%);
     }
 
@@ -380,11 +603,12 @@
       z-index: calc(var(--s-z-index-header) - 5) !important;
     }
 
+    // 列宽拖拽手柄：透明 12px 宽命中区 + 利落主色竖线，不遮挡相邻表头标题。
     &-resizer {
       position: absolute;
       top: 0;
       inset-inline-end: 0;
-      width: 16px;
+      width: 12px;
       height: 100%;
       // 手柄贴在 logical right（LTR 右侧 / RTL 左侧），平移方向需随书写方向翻转。
       transform: translateX(50%);
@@ -404,98 +628,116 @@
 
       // 触屏没有 hover，手柄常显半透明以提示可拖拽。
       @media (hover: none) {
-        opacity: 0.5;
+        opacity: 0.45;
       }
+
       &::before {
         content: '';
         width: 2px;
-        height: 100%;
+        height: 60%;
         border-radius: 999px;
-        background-color: transparent;
+        background-color: var(--s-color-border-control);
         transition:
-          background-color var(--s-duration-normal) var(--s-ease-out),
-          box-shadow var(--s-duration-normal) var(--s-ease-out),
-          transform var(--s-duration-normal) var(--s-ease-out);
+          height var(--s-duration-fast) var(--s-ease-out),
+          background-color var(--s-duration-fast) var(--s-ease-out),
+          box-shadow var(--s-duration-fast) var(--s-ease-out),
+          transform var(--s-duration-fast) var(--s-ease-out);
       }
-      &::after {
-        content: '';
-        position: absolute;
-        top: 50%;
-        inset-inline-start: 50%;
-        width: 8px;
-        height: 24px;
-        border-radius: 999px;
-        background-color: var(--s-color-bg-cell);
-        box-shadow: 0 0 0 1px var(--s-color-shadow-fixed);
-        transform: translate(-50%, -50%) scale(0.85);
-        opacity: 0;
-        transition:
-          opacity var(--s-duration-normal) var(--s-ease-out),
-          transform var(--s-duration-normal) var(--s-ease-out),
-          box-shadow var(--s-duration-normal) var(--s-ease-out);
-      }
+
       &:hover {
         cursor: col-resize;
+
         &::before {
-          background-color: var(--s-primary-color);
-          transform: scaleX(1.2);
-        }
-        &::after {
-          opacity: 1;
-          transform: translate(-50%, -50%) scale(1);
+          height: 100%;
+          background-color: var(--_s-primary-text);
+          box-shadow: 0 0 0 2px color-mix(in srgb, var(--_s-primary-text) 14%, transparent);
         }
       }
+
       &-active {
         opacity: 1;
+
         &::before {
-          background-color: var(--s-primary-color);
-          box-shadow: 0 0 0 2px color-mix(in srgb, var(--s-primary-color) 12%, transparent);
-          transform: scaleX(1.4);
-        }
-        &::after {
-          opacity: 1;
-          transform: translate(-50%, -50%) scale(1);
-          box-shadow:
-            0 0 0 1px color-mix(in srgb, var(--s-primary-color) 32%, transparent),
-            0 4px 12px color-mix(in srgb, var(--s-primary-color) 18%, transparent);
+          height: 100%;
+          background-color: var(--_s-primary-text);
+          box-shadow: 0 0 0 3px color-mix(in srgb, var(--_s-primary-text) 20%, transparent);
+          transform: scaleX(1.35);
         }
       }
+
       &-disabled {
         cursor: default;
       }
 
       &[tabindex]:focus-visible {
+        opacity: 1;
         .s-focus-ring-inset();
-        outline-offset: -2px;
       }
     }
   }
 
-  // 单元格编辑器：表头与表体共用同一视觉与焦点反馈。
-  &-cell-editor {
+  // ==================== 单元格编辑器 ====================
+  &-cell-editor-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
     width: 100%;
+    height: 100%;
     min-width: 0;
-    height: 28px;
-    box-sizing: border-box;
-    padding: 3px 8px;
-    border: 1px solid var(--s-primary-color);
-    border-radius: var(--s-radius-sm);
-    outline: none;
-    color: inherit;
-    font: inherit;
-    background-color: var(--s-color-bg-cell);
-    transition:
-      border-color var(--s-duration-fast) var(--s-ease-out),
-      box-shadow var(--s-duration-fast) var(--s-ease-out);
 
-    &:focus-visible {
-      .s-focus-ring-inset();
+    > :not(.@{prefix}-cell-editor-error) {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    // 内置文本 / 数字编辑器通过负外边距反向贴合单元格内边距，铺满整格的同时不改动 td padding，
+    // 既保留 size 切换的平滑 padding 过渡，又确保进出编辑态零过渡抖动与零文字位移。
+    &:has(> .@{prefix}-cell-editor:not([type='checkbox'])) {
+      width: auto;
+      height: auto;
+      margin: calc(-1 * var(--s-cell-pad-y, 8px)) calc(-1 * var(--s-cell-pad-x, 16px));
+    }
+
+    &:has(> .@{prefix}-cell-editor[type='checkbox']) {
+      justify-content: center;
+      min-height: 21px;
+      min-height: 1lh;
+    }
+  }
+
+  &-cell-editor {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--s-cell-pad-y, 8px) var(--s-cell-pad-x, 16px);
+    border: none;
+    border-radius: 0;
+    outline: none;
+    color: var(--s-color-text);
+    font: inherit;
+    line-height: inherit;
+    text-align: inherit;
+    background-color: transparent;
+    caret-color: var(--_s-primary-text);
+
+    &[type='number'] {
+      font-variant-numeric: tabular-nums;
     }
 
     &[type='checkbox'] {
       width: 16px;
       height: 16px;
       padding: 0;
+      margin: 0;
+      accent-color: var(--s-primary-color);
+      cursor: pointer;
+    }
+
+    &-invalid {
+      caret-color: var(--s-color-error);
     }
   }
 
@@ -511,37 +753,50 @@
 
   // 表体
   &-body {
-    .@{prefix}-empty-cell {
-      text-align: center;
-      vertical-align: middle;
-      background-color: var(--s-color-bg-cell);
-      padding: 32px 0;
-    }
-
     .@{prefix}-row:hover {
-      .@{prefix}-cell {
+      .@{prefix}-cell:not(.@{prefix}-cell-editing, .@{prefix}-cell-range-selected) {
         --s-table-cell-bg: var(--s-color-bg-row-hover);
         background-color: var(--s-table-cell-bg);
       }
     }
 
     .@{prefix}-row-pinned {
-      .@{prefix}-cell {
+      .@{prefix}-cell:not(.@{prefix}-cell-editing, .@{prefix}-cell-range-selected) {
         --s-table-cell-bg: var(--s-color-bg-cell);
         background-color: var(--s-table-cell-bg);
       }
     }
 
-    // 固定行需要额外的 1px 分隔线，避免滚动内容盖住单元格边框。
-    // 顶部固定行把自身 border 改成背景色，仅由 inset shadow 绘制单条 1px 线，
-    // 既保证分隔明显，也避免 border + shadow 叠成 2px。
+    // 顶部固定行直接由自身 1px border-bottom 承载分隔线，避免 inset + 隐藏底边产生 1px 缝隙；
+    // 连续多条顶部固定行之间保持次级网格线，仅末条与滚动区交界处使用主分隔线。
     .@{prefix}-row-pinned-top .@{prefix}-cell {
-      border-bottom-color: var(--s-table-cell-bg);
-      box-shadow: inset 0 -1px 0 var(--s-color-border);
+      border-bottom-color: var(--s-color-border);
     }
 
+    .@{prefix}-row-pinned-top:has(+ .@{prefix}-row-pinned-top) .@{prefix}-cell {
+      border-bottom-color: var(--s-color-border-secondary);
+    }
+
+    // 首条底部固定行在独立阴影槽位向上外扩 1px，精准覆盖紧邻其上普通行的 1px border-bottom，
+    // 无论静止、触底还是滚至行边界均严格保持单条 1px（不与普通行底边框叠成 2px）；
+    // 连续多条底部固定行之间直接复用上一条固定行的 border-bottom。
     .@{prefix}-row-pinned-bottom .@{prefix}-cell {
-      box-shadow: inset 0 1px 0 var(--s-color-border);
+      --s-shadow-pinned-row: 0 -1px 0 var(--s-color-border);
+    }
+
+    .@{prefix}-row-pinned-bottom + .@{prefix}-row-pinned-bottom .@{prefix}-cell {
+      --s-shadow-pinned-row: 0 0 transparent;
+    }
+
+    // 紧邻底部固定行上方的非虚拟普通行透明化底边色（保留 1px 占位高度），
+    // 确保半透明边框变量或高分屏亚像素缩放下也无双重描边。
+    tr:not(.@{prefix}-row-pinned-top):not(.@{prefix}-row-pinned-bottom):not(
+        .@{prefix}-row-virtual
+      ):not(.@{prefix}-virtual-track):has(+ .@{prefix}-row-pinned-bottom) {
+      > .@{prefix}-cell,
+      > .@{prefix}-expanded-cell {
+        border-bottom-color: transparent;
+      }
     }
 
     .@{prefix}-row-grouped .@{prefix}-cell {
@@ -570,6 +825,7 @@
     .@{prefix}-group-cell-count {
       color: var(--s-color-text-tertiary);
       font-weight: 400;
+      font-variant-numeric: tabular-nums;
     }
 
     // 框选拖动期间：关闭单元格背景 / 边框过渡。拖动时范围每帧变化，逐格 transition 会
@@ -589,7 +845,7 @@
       .@{prefix}-expanded-cell {
         padding: 16px;
         background-color: var(--s-color-bg-row-expanded);
-        border-bottom: 1px solid var(--s-color-border);
+        border-bottom: 1px solid var(--s-color-border-secondary);
         // 内容展开时轻微下滑淡入；表格行高度不做动画，避免触发表格重排。
         animation: s-table-expand-in var(--s-duration-normal) var(--s-ease-out);
       }
@@ -605,7 +861,12 @@
 
     // 展开触发器按钮
     .@{prefix}-expand-trigger {
-      padding: 2px 5px;
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      padding: 0;
       width: 24px;
       height: 24px;
       border: none;
@@ -614,8 +875,8 @@
       color: var(--s-color-text-tertiary);
       cursor: pointer;
       transition:
-        color var(--s-duration-normal) var(--s-ease-out),
-        background-color var(--s-duration-normal) var(--s-ease-out);
+        color var(--s-duration-fast) var(--s-ease-out),
+        background-color var(--s-duration-fast) var(--s-ease-out);
 
       svg {
         transition: transform var(--s-duration-normal) var(--s-ease-out);
@@ -626,8 +887,12 @@
         background-color: var(--s-color-bg-hover);
       }
 
+      &:focus-visible {
+        .s-focus-ring();
+      }
+
       &-expanded {
-        color: var(--s-primary-color);
+        color: var(--_s-primary-text);
 
         svg {
           transform: rotate(90deg);
@@ -635,11 +900,11 @@
       }
 
       &-disabled {
-        color: var(--s-color-text-quaternary);
+        color: var(--_s-text-quaternary);
         cursor: not-allowed;
 
         &:hover {
-          color: var(--s-color-text-quaternary);
+          color: var(--_s-text-quaternary);
           background-color: transparent;
         }
       }
@@ -657,72 +922,155 @@
       border: 1px solid var(--s-color-border-control);
       box-sizing: border-box;
 
-      // 树形触发器悬浮时保持背景与图标颜色不变
       &:hover {
-        color: var(--s-color-text-tertiary);
+        border-color: var(--_s-primary-text);
+        color: var(--_s-primary-text);
         background-color: transparent;
       }
 
       &.@{prefix}-expand-trigger-expanded {
-        border-color: var(--s-primary-color);
+        border-color: var(--_s-primary-text);
+        color: var(--_s-primary-text);
 
         svg {
           transform: none;
         }
-
-        &:hover {
-          color: var(--s-primary-color);
-        }
       }
     }
 
-    // 虚拟滚动占位单元格
-    .@{prefix}-virtual-spacer-cell {
-      padding: 0 !important;
-      border-bottom: none !important;
-      line-height: 0;
-      font-size: 0;
+    // 脏单元格角标：通过 background-image 在逻辑右上角绘制 6px 琥珀色三角，
+    // 完全不占用 ::before / ::after 伪元素，聚焦、框选、固定列叠加时均不消失、不冲突。
+    .@{prefix}-cell.@{prefix}-cell-dirty {
+      background-image: linear-gradient(
+        225deg,
+        var(--s-color-dirty-indicator) 0 5px,
+        transparent 5px
+      );
+
+      &:dir(rtl),
+      [dir='rtl'] & {
+        background-image: linear-gradient(
+          135deg,
+          var(--s-color-dirty-indicator) 0 5px,
+          transparent 5px
+        );
+      }
     }
 
-    // 单元格框选高亮：用不透明渐变覆盖行 hover / 行选择背景，保证框选优先；
-    // 固定列也因此保持不透明，横向滚动时不会透出下层列。
+    // 单元格框选高亮：整格浅主色填充（优先级高于行 hover / 斑马纹 / 选中行，低于编辑态）
+    // 并通过 ::after 绘制外围连续 1px 主色实线；边缘变量使用 var(..., 0px) 内联回退。
     .@{prefix}-row .@{prefix}-cell.@{prefix}-cell-range-selected {
-      --s-cell-range-fill: var(--s-color-bg-cell-range);
-      background-image: linear-gradient(var(--s-cell-range-fill), var(--s-cell-range-fill));
-      position: relative;
-      z-index: 1;
+      --_s-range-bg: var(
+        --s-color-bg-cell-range,
+        color-mix(
+          in srgb,
+          var(--s-primary-color) var(--s-cell-range-opacity),
+          var(--s-color-bg-cell)
+        )
+      );
+      --s-table-cell-bg: var(--_s-range-bg);
+      background-color: var(--s-table-cell-bg);
 
-      // border-collapse 下用 inset shadow 绘制边缘，不改变表格布局，避免选中时行高抖动。
+      &:not(.@{prefix}-cell-fixed-left, .@{prefix}-cell-fixed-right) {
+        position: relative;
+        z-index: 1;
+      }
+
+      &.@{prefix}-cell-range-focused {
+        --s-table-cell-bg: var(--s-color-bg-cell-range-focused, var(--_s-range-bg));
+      }
+
+      // 四条外围边缘绘制为连续 1px 主色实线（高特异性挂载于选中态，永不被覆写）。
+      &.@{prefix}-cell-range-edge-top {
+        --s-cell-range-top: 1px;
+      }
+      &.@{prefix}-cell-range-edge-bottom {
+        --s-cell-range-bottom: -1px;
+      }
+      &.@{prefix}-cell-range-edge-left {
+        --s-cell-range-left: 1px;
+      }
+      &.@{prefix}-cell-range-edge-right {
+        --s-cell-range-right: -1px;
+      }
+
+      // border-spacing:0 下用 inset shadow 绘制边缘，不改变表格布局，避免选中时行高抖动。
       &::after {
+        --_s-range-b: var(--s-color-border-cell-range, var(--_s-primary-text));
         content: '';
         position: absolute;
         inset: 0;
         pointer-events: none;
         box-shadow:
-          inset 0 var(--s-cell-range-top) 0 var(--s-color-border-cell-range),
-          inset 0 var(--s-cell-range-bottom) 0 var(--s-color-border-cell-range),
-          inset var(--s-cell-range-left) 0 0 var(--s-color-border-cell-range),
-          inset var(--s-cell-range-right) 0 0 var(--s-color-border-cell-range);
+          inset 0 var(--s-cell-range-top, 0px) 0 var(--_s-range-b),
+          inset 0 var(--s-cell-range-bottom, 0px) 0 var(--_s-range-b),
+          inset var(--s-cell-range-left, 0px) 0 0 var(--_s-range-b),
+          inset var(--s-cell-range-right, 0px) 0 0 var(--_s-range-b);
       }
     }
 
-    // 选中行与框选交集使用更深的填充，避免两种状态叠加后难以区分。
-    .@{prefix}-row.@{prefix}-row-selected .@{prefix}-cell.@{prefix}-cell-range-selected {
-      --s-cell-range-fill: var(--s-color-bg-cell-range-active);
+    .@{prefix}-row-selected
+      .@{prefix}-cell.@{prefix}-cell-range-selected:not(.@{prefix}-cell-editing) {
+      --s-table-cell-bg: var(
+        --s-color-bg-cell-range-active,
+        color-mix(
+          in srgb,
+          var(--s-primary-color) var(--s-cell-range-active-opacity),
+          var(--s-color-bg-cell)
+        )
+      );
+      background-color: var(--s-table-cell-bg);
     }
 
-    // 四条外围边缘由上面的伪元素绘制为 Excel 风格细实线。
-    .@{prefix}-cell-range-edge-top {
-      --s-cell-range-top: 1px;
+    // 单元格编辑态（整格高亮）：整个单元格以浅主色填充并环绕贴边 1px 主色实线框；
+    // 置于框选规则之后，确保从框选进入编辑态时由完整编辑框接管 ::after。
+    .@{prefix}-row .@{prefix}-cell.@{prefix}-cell-editing {
+      --s-table-cell-bg: var(
+        --s-color-bg-cell-editing,
+        color-mix(
+          in srgb,
+          var(--s-primary-color) var(--s-cell-editing-opacity),
+          var(--s-color-bg-cell)
+        )
+      );
+      background-color: var(--s-table-cell-bg);
+
+      // 非固定列提升一层避免被普通格遮挡，同时严格低于固定列（z-index: 2）与固定行（3）。
+      &:not(.@{prefix}-cell-fixed-left, .@{prefix}-cell-fixed-right) {
+        position: relative;
+        z-index: 1;
+      }
+
+      // 仅自定义 #cellEditor 插槽使用紧凑编辑内边距；内置编辑器保持 td 原展示态内边距不变。
+      &:not(:has(> .@{prefix}-cell-editor-wrap > .@{prefix}-cell-editor)) {
+        padding: var(--s-cell-editing-pad-y, 3px) var(--s-cell-editing-pad-x, 8px);
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        box-shadow: inset 0 0 0 1px var(--_s-primary-text);
+      }
+
+      &:has(.@{prefix}-cell-editor-invalid) {
+        --s-table-cell-bg: color-mix(in srgb, var(--s-color-error) 10%, var(--s-color-bg-cell));
+        background-color: var(--s-table-cell-bg);
+
+        &::after {
+          box-shadow: inset 0 0 0 1px var(--s-color-error);
+        }
+      }
     }
-    .@{prefix}-cell-range-edge-bottom {
-      --s-cell-range-bottom: -1px;
-    }
-    .@{prefix}-cell-range-edge-left {
-      --s-cell-range-left: 1px;
-    }
-    .@{prefix}-cell-range-edge-right {
-      --s-cell-range-right: -1px;
+
+    // 整行编辑态（同行多个编辑格）下，非聚焦格用柔和主色轮廓区分，仅当前聚焦格保留满饱和度主色框。
+    .@{prefix}-row:has(.@{prefix}-cell-editing ~ .@{prefix}-cell-editing)
+      .@{prefix}-cell.@{prefix}-cell-editing:not(:focus-within):not(
+        :has(.@{prefix}-cell-editor-invalid)
+      )::after {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--_s-primary-text) 38%, transparent);
     }
 
     .@{prefix}-cell {
@@ -730,7 +1078,7 @@
       color: var(--s-color-text);
       font-weight: 400;
       background-color: var(--s-table-cell-bg);
-      border-bottom: 1px solid var(--s-color-border);
+      border-bottom: 1px solid var(--s-color-border-secondary);
       text-align: start;
       vertical-align: middle;
       overflow-wrap: anywhere;
@@ -749,16 +1097,34 @@
           position: relative;
         }
 
-        &:focus-visible::before {
+        // 专职键盘焦点环：独占 ::before，不再与脏单元格角标冲突；
+        // 已处于单元格框选内的格由选区边框表达焦点，避免按下 Shift/方向键时叠加 2px 粗框。
+        &:not(.@{prefix}-cell-range-selected):focus-visible::before {
           content: '';
           position: absolute;
           inset: 0;
           z-index: 2;
           pointer-events: none;
-          box-shadow: inset 0 0 0 2px var(--s-primary-color);
+          box-shadow: inset 0 0 0 2px var(--_s-primary-text);
         }
       }
     }
+
+    // 空态单元格不显示底部边框线，并在表体可用空间内垂直居中。
+    .@{prefix}-empty-row > .@{prefix}-cell.@{prefix}-empty-cell {
+      text-align: center;
+      vertical-align: middle;
+      background-color: var(--s-color-bg-cell);
+      border-bottom: none;
+    }
+  }
+
+  // 仅在固定列或底部固定行单元格上启用组合阴影槽位，普通数据格零 box-shadow 绘制开销。
+  .@{prefix}-cell-fixed-left,
+  .@{prefix}-cell-fixed-right,
+  .@{prefix}-body .@{prefix}-row-pinned-bottom .@{prefix}-cell {
+    box-shadow:
+      var(--s-shadow-fixed-col, 0 0 transparent), var(--s-shadow-pinned-row, 0 0 transparent);
   }
 
   // 窄句柄列保留 table-cell 布局，消除行内基线和 size padding 对居中的影响。
@@ -789,8 +1155,8 @@
     transition: none;
 
     .@{prefix}-drag-handle {
-      color: var(--s-primary-color);
-      background: color-mix(in srgb, var(--s-primary-color) 14%, transparent);
+      color: var(--_s-primary-text);
+      background: color-mix(in srgb, var(--_s-primary-text) 16%, transparent);
       cursor: grabbing;
     }
   }
@@ -803,7 +1169,7 @@
     z-index: 5;
     height: 3px;
     border-radius: 999px;
-    background-color: var(--s-primary-color);
+    background-color: var(--_s-primary-text);
     pointer-events: none;
     // 位置更新按帧合并，短过渡让指示线在相邻行之间平滑跟随。
     transition: transform 90ms linear;
@@ -811,14 +1177,18 @@
     animation: s-table-drop-indicator-in 120ms var(--s-ease-out);
   }
 
+  // 树形拖入目标行虚线轮廓：首尾变量默认归 0，修复中间列 background-size IACVT 失效。
   &.@{prefix}-row-dragging .@{prefix}-body .@{prefix}-row-drag-over-inside > .@{prefix}-cell {
-    --s-table-cell-bg: color-mix(in srgb, var(--s-primary-color) 7%, var(--s-color-bg-cell));
+    --s-drag-inside-start: 0px;
+    --s-drag-inside-end: 0px;
+    --s-table-cell-bg: color-mix(in srgb, var(--_s-primary-text) 8%, var(--s-color-bg-cell));
     background-color: var(--s-table-cell-bg);
+    background-repeat: no-repeat;
     background-image:
-      repeating-linear-gradient(90deg, var(--s-primary-color) 0 5px, transparent 5px 9px),
-      repeating-linear-gradient(90deg, var(--s-primary-color) 0 5px, transparent 5px 9px),
-      repeating-linear-gradient(0deg, var(--s-primary-color) 0 5px, transparent 5px 9px),
-      repeating-linear-gradient(0deg, var(--s-primary-color) 0 5px, transparent 5px 9px);
+      repeating-linear-gradient(90deg, var(--_s-primary-text) 0 5px, transparent 5px 9px),
+      repeating-linear-gradient(90deg, var(--_s-primary-text) 0 5px, transparent 5px 9px),
+      repeating-linear-gradient(0deg, var(--_s-primary-text) 0 5px, transparent 5px 9px),
+      repeating-linear-gradient(0deg, var(--_s-primary-text) 0 5px, transparent 5px 9px);
     background-position:
       left top,
       left bottom,
@@ -839,8 +1209,6 @@
     }
   }
 
-  // 拖拽源表头不做高亮，保持原始外观；仅由浮层预览反馈拖拽状态。
-
   // 列落点指示器：独立节点绘制在 th 内，z-index 高于列分割线（::before）。
   .@{prefix}-column-drop-indicator {
     position: absolute;
@@ -849,7 +1217,7 @@
     z-index: 3;
     width: 3px;
     border-radius: 999px;
-    background-color: var(--s-primary-color);
+    background-color: var(--_s-primary-text);
     pointer-events: none;
     animation: s-table-column-drop-in 140ms var(--s-ease-out);
   }
@@ -896,8 +1264,9 @@
         border-top: 1px solid var(--s-color-border);
         color: var(--s-color-text);
         font-weight: 600;
+        font-variant-numeric: tabular-nums;
         background-color: var(--s-color-bg-summary);
-        text-align: left;
+        text-align: start;
 
         &.s-table-cell-fixed-left,
         &.s-table-cell-fixed-right {
@@ -930,40 +1299,19 @@
     &-fixed-right {
       background-color: var(--s-table-cell-bg, var(--s-color-bg-cell));
       background-clip: border-box;
-      --s-fixed-inset-shadow: 0 0 transparent;
-      // 模糊投影默认关闭：仅固定组「边界列」开启，避免每个固定格都画 8px 模糊阴影
-      // 在滚动/框选拖动时叠加 paint 成本。
-      --s-fixed-blur-shadow: 0 0 transparent;
-    }
-
-    // 非 bordered 表格由滚动叠层（.s-table-fixed-column-shadow）统一绘制阴影：
-    // 叠层只在固定列遮挡内容时出现，且整表每侧仅一个绘制层。
-    // 单元格再叠加 box-shadow 会双重加深，并让每行固定列在横向滚动时重复 paint。
-    // bordered 模式不渲染叠层，仍由边界列投影维持与相邻单元格的分离。
-    .@{prefix}-bordered &-fixed-left:nth-last-child(1 of .@{prefix}-cell-fixed-left) {
-      --s-fixed-blur-shadow: 4px 0 6px -4px var(--s-color-shadow-fixed);
-    }
-
-    .@{prefix}-bordered &-fixed-right:nth-child(1 of .@{prefix}-cell-fixed-right) {
-      --s-fixed-blur-shadow: -4px 0 6px -4px var(--s-color-shadow-fixed);
     }
 
     &-fixed-left {
-      box-shadow: var(--s-fixed-inset-shadow), var(--s-fixed-blur-shadow);
-
-      // 左固定组的边界列 = 其右邻为非左固定单元格。仅此列开启向右模糊投影。
-      // 仅当框选蓝色边框在右侧时才清除固定列灰色右边框，避免叠加
+      // 仅当框选蓝色边框在右侧时才清除固定列灰色右边框，避免叠加。
       &.@{prefix}-cell-range-selected.@{prefix}-cell-range-edge-right {
-        --s-fixed-inset-shadow: 0 0 transparent;
+        --s-shadow-fixed-col: 0 0 transparent;
       }
     }
 
     &-fixed-right {
-      box-shadow: var(--s-fixed-inset-shadow), var(--s-fixed-blur-shadow);
-
-      // 仅当框选蓝色边框在左侧时才清除固定列灰色左边框，避免叠加
+      // 仅当框选蓝色边框在左侧时才清除固定列灰色左边框，避免叠加。
       &.@{prefix}-cell-range-selected.@{prefix}-cell-range-edge-left {
-        --s-fixed-inset-shadow: 0 0 transparent;
+        --s-shadow-fixed-col: 0 0 transparent;
       }
     }
   }
@@ -995,51 +1343,53 @@
     }
   }
 
-  // 选择列表头：checkbox 与表体单元格保持同一居中基线；
-  // 下拉触发器绝对定位在 checkbox 右侧，不参与居中计算（antd 同款对齐策略）。
+  // 选择列表头：将「checkbox + 下拉触发器」作为整体居中，两侧留白对称且 trigger 不贴右边框；
+  // 表体选择格通过等宽尾留白与表头 checkbox 保持严格同轴纵向对齐。
   .s-table-selection-header {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 2px;
     width: 100%;
-
-    > .s-table-selection-dropdown {
-      position: absolute;
-      top: 50%;
-      left: calc(50% + 10px);
-      transform: translateY(-50%);
-    }
   }
 
-  // 选择列单元格（表头布局见 .s-table-selection-header）。
+  // 选择列单元格（存在表头下拉菜单时预留与 trigger + gap 等宽的尾间距，对齐表头 checkbox）。
   .s-table-selection-cell {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
     cursor: pointer;
+
+    &-with-dropdown {
+      padding-inline-end: 20px;
+    }
   }
 
-  // 选择列表体单元格：减少 padding 使控件居中（表头沿用 .s-table-cell 的标准 padding）
-  &-body .@{prefix}-cell:has(> .s-table-selection-cell) {
-    padding-left: 4px;
-    padding-right: 4px;
+  // 选择列与展开列单元格使用紧凑左右内边距，避免 40px~62px 窄列被标准 16px 内边距挤压变形。
+  &-header .@{prefix}-cell:has(.s-table-selection-header),
+  &-body .@{prefix}-cell:has(> .s-table-selection-cell),
+  &-body .@{prefix}-cell:has(> .@{prefix}-expand-cell) {
+    padding-inline: 4px;
   }
 
-  // 序号列容器：撑满单元格，对齐由内联 text-align 控制（默认居中）
+  // 序号列容器：撑满单元格，等宽数字对齐（默认居中由内联 text-align 控制）
   .s-table-seq-cell {
     width: 100%;
+    font-variant-numeric: tabular-nums;
   }
 
   // 选中行高亮
   &-body .@{prefix}-row-selected {
-    .@{prefix}-cell {
+    .@{prefix}-cell:not(.@{prefix}-cell-editing, .@{prefix}-cell-range-selected) {
       --s-table-cell-bg: var(--s-color-bg-row-selected);
       background-color: var(--s-table-cell-bg);
     }
 
-    &:hover .@{prefix}-cell {
+    &:hover .@{prefix}-cell:not(.@{prefix}-cell-editing, .@{prefix}-cell-range-selected) {
       --s-table-cell-bg: var(--s-color-bg-row-selected-hover);
       background-color: var(--s-table-cell-bg);
     }
@@ -1072,9 +1422,18 @@
   .s-table-column-sorter {
     display: inline-flex;
     align-items: center;
-    margin-left: 4px;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--s-radius-sm);
     line-height: 0;
     cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color var(--s-duration-fast) var(--s-ease-out);
+
+    &:hover {
+      background-color: var(--s-color-bg-hover);
+    }
   }
 
   .s-table-column-sorter-inner {
@@ -1089,9 +1448,8 @@
   .s-table-column-sorter-down {
     display: inline-block;
     color: var(--s-color-sort-icon);
-    // 增大命中区域并提高未激活辨识度（WCAG：避免近乎不可见的状态指示）
-    font-size: 14px;
-    opacity: 0.75;
+    font-size: 13px;
+    opacity: 0.78;
     line-height: 0;
     margin: -2px 0;
     user-select: none;
@@ -1100,25 +1458,25 @@
       opacity var(--s-duration-fast) var(--s-ease-out);
   }
 
-  // hover 时提高未激活图标的可辨识度；仅作用于图标本身，激活态规则在后、优先级更高。
-  .s-table-column-sorter:hover .s-table-column-sorter-up,
-  .s-table-column-sorter:hover .s-table-column-sorter-down {
+  // hover 时仅提高未激活图标的可辨识度，避免覆盖已激活排序箭头的主色高亮。
+  .s-table-column-sorter:hover .s-table-column-sorter-up:not(.s-table-column-sorter-up-active),
+  .s-table-column-sorter:hover .s-table-column-sorter-down:not(.s-table-column-sorter-down-active) {
     color: var(--s-color-sort-icon-hover);
     opacity: 1;
   }
 
   .s-table-column-sorter-up-active,
   .s-table-column-sorter-down-active {
-    color: var(--s-primary-color);
+    color: var(--_s-primary-text);
     opacity: 1;
   }
 
-  // 过滤 / 搜索触发器：视觉完全一致，合并为同一组规则。
+  // 过滤 / 搜索触发器：视觉完全一致，与 Sort / HeaderMenu 统一为 22×22 紧凑命中区。
   .s-table-filter-trigger-wrapper,
   .s-table-search-trigger-wrapper {
     display: inline-flex;
     align-items: center;
-    margin-left: 4px;
+    flex-shrink: 0;
   }
 
   .s-table-filter-trigger,
@@ -1126,8 +1484,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     padding: 0;
     margin: 0;
     border: none;
@@ -1149,19 +1507,38 @@
       .s-focus-ring();
     }
 
-    // 已激活（存在过滤条件 / 搜索词）时保持主色高亮，hover 只提供背景反馈。
+    // 已激活（存在过滤条件 / 搜索词）时保持主色高亮，hover 提供轻背景反馈。
     &-active,
     &-active:hover {
-      color: var(--s-primary-color);
+      color: var(--_s-primary-text);
     }
 
     &-active:hover {
-      background-color: color-mix(in srgb, var(--s-primary-color) 10%, transparent);
+      background-color: color-mix(in srgb, var(--_s-primary-text) 12%, transparent);
     }
   }
 }
 
-// ==================== 拖拽 / 展开动画 ====================
+// 单元格校验错误浮层：挂载到 .s-table 根节点并由 Floating UI fixed 定位，
+// 彻底规避虚拟行 contain:layout / transform、ellipsis overflow:hidden 与底边裁剪。
+.@{prefix}-cell-editor-error {
+  z-index: var(--s-z-index-dropdown);
+  max-width: 280px;
+  padding: 4px 10px;
+  border-radius: var(--s-radius-md);
+  background-color: var(--s-color-error);
+  color: var(--s-color-text-inverse);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: var(--s-shadow-elevated);
+  animation: s-table-expand-in var(--s-duration-fast) var(--s-ease-out);
+}
+
+// ==================== 拖拽 / 展开 / 阴影动画 ====================
 // 只动 transform / opacity，保持合成层动画；减少动态效果由 index.less 的全局媒体查询统一关闭。
 @keyframes s-table-expand-in {
   from {
@@ -1171,6 +1548,12 @@
 }
 
 @keyframes s-table-drop-indicator-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes s-table-shadow-in {
   from {
     opacity: 0;
   }

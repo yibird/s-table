@@ -12,8 +12,6 @@ export interface STableColumnLike<TData extends RowData = RowData, TValue = unkn
   id?: string;
   /** 取值属性名（支持 `user.name` 嵌套路径）。 */
   accessorKey?: string;
-  /** Ant Design 风格取值别名；`accessorKey` 与 `dataIndex` 同时提供时以 `accessorKey` 为准。 */
-  dataIndex?: string;
   /** 自定义取值函数。 */
   accessorFn?: (record: TData, index: number) => TValue;
   /** 子列集合；存在时作为分组表头。 */
@@ -40,8 +38,6 @@ export interface STableColumnLike<TData extends RowData = RowData, TValue = unkn
   draggable?: boolean;
   resizable?: boolean;
   hidden?: boolean;
-  /** 响应式断点集合；由 Vue 适配层消费。 */
-  responsive?: readonly string[];
   sorter?: boolean | ((a: TData, b: TData) => number);
   sortDirections?: readonly string[];
   defaultSortOrder?: string | null;
@@ -78,8 +74,6 @@ export interface STableColumnLike<TData extends RowData = RowData, TValue = unkn
   spanRows?: unknown;
   /** 列合并策略；对 core 不透明，存在即启用 cellSpanning。 */
   spanColumns?: unknown;
-  /** 单元格属性；对 core 不透明。 */
-  onCell?: unknown;
   /** 允许内容撑高单元格。 */
   autoHeight?: boolean;
   groupable?: boolean;

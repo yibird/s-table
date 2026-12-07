@@ -96,9 +96,8 @@ export const useColumnVirtual = <TData extends RowData>({
   const config = computed(() => resolveConfig(virtual.value));
   const enabled = computed(() => config.value !== null);
   const overscan = computed(() => {
-    const buffer = config.value?.buffer;
-    const value =
-      typeof buffer === 'number' ? buffer : (buffer?.x ?? config.value?.columnOverscan ?? 3);
+    const configured = config.value?.overscan;
+    const value = typeof configured === 'number' ? configured : (configured?.x ?? 3);
     return Math.max(0, Math.min(20, Math.trunc(value)));
   });
   const centerColumns = computed<VisibleColumn[]>((previous) => {

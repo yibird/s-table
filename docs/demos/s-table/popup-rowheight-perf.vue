@@ -55,12 +55,14 @@ const getPopupContainer = () =>
         :get-popup-container="getPopupContainer"
         :virtual="{
           rowHeight: (record) => (record.address.length > 30 ? 64 : 44),
-          buffer: { x: 2, y: 10 },
+          overscan: { x: 2, y: 10 },
         }"
-        :deep-watch-data-source="true"
-        :deep-watch-columns="true"
-        preserve-row
-        :ignore-cell-key="false"
+        :performance="{
+          deepWatchDataSource: true,
+          deepWatchColumns: true,
+          preserveRow: true,
+          ignoreCellKey: false,
+        }"
         :pagination="false"
         style="max-height: 360px"
       />

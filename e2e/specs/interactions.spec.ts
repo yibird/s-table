@@ -123,7 +123,7 @@ test.describe('框选与右键菜单', () => {
     );
     await expect(fixedCells).toHaveCount(2);
     const fixedInsetShadows = await fixedCells.evaluateAll((cells) =>
-      cells.map((cell) => getComputedStyle(cell).getPropertyValue('--s-fixed-inset-shadow').trim())
+      cells.map((cell) => getComputedStyle(cell).getPropertyValue('--s-shadow-fixed-col').trim())
     );
     expect(fixedInsetShadows).toHaveLength(2);
     expect(fixedInsetShadows.every((shadow) => shadow.startsWith('inset 1px 0 0 '))).toBe(true);
@@ -156,41 +156,246 @@ test.describe('框选与右键菜单', () => {
     await expect(end).toHaveClass(/s-table-cell-range-edge-bottom/);
     await expect(end).toHaveClass(/s-table-cell-range-edge-right/);
 
-    // 不只验证 TanStack 边缘 class，还验证最终视觉：四边方向正确、选区有填充且不会撑高行。
+    // 不只验证 TanStack 边缘 class，还验证最终视觉：四边方向正确、带框选背景色且优先级高于行 hover、按下 Shift 不叠粗焦点环且不会撑高行。
     const middle = scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="name"]');
-    const normal = scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="id"]');
-    const [startVisual, endVisual, middleBackground, normalBackground, selectedStartBox] =
-      await Promise.all([
-        start.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return {
-            top: style.getPropertyValue('--s-cell-range-top').trim(),
-            left: style.getPropertyValue('--s-cell-range-left').trim(),
-            background: style.backgroundColor,
-            outline: getComputedStyle(element, '::after').boxShadow,
-          };
-        }),
-        end.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return {
-            bottom: style.getPropertyValue('--s-cell-range-bottom').trim(),
-            right: style.getPropertyValue('--s-cell-range-right').trim(),
-          };
-        }),
-        middle.evaluate((element) => getComputedStyle(element).backgroundColor),
-        normal.evaluate((element) => getComputedStyle(element).backgroundColor),
-        start.boundingBox(),
-      ]);
-    expect(startVisual).toMatchObject({ top: '2px', left: '2px' });
-    expect(endVisual).toEqual({ bottom: '-2px', right: '-2px' });
+    const row2Outside = scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="id"]');
+    await middle.hover();
+    await expect(row2Outside).toHaveCSS('background-color', 'rgb(247, 247, 247)');
+    await page.keyboard.down('Shift');
+    const [startVisual, endVisual, middleHoveredVisual, selectedStartBox] = await Promise.all([
+      start.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          top: style.getPropertyValue('--s-cell-range-top').trim(),
+          left: style.getPropertyValue('--s-cell-range-left').trim(),
+          bgColor: style.backgroundColor,
+          outline: getComputedStyle(element, '::after').boxShadow,
+          focusOverlay: getComputedStyle(element, '::before').boxShadow,
+        };
+      }),
+      end.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          bottom: style.getPropertyValue('--s-cell-range-bottom').trim(),
+          right: style.getPropertyValue('--s-cell-range-right').trim(),
+          outline: getComputedStyle(element, '::after').boxShadow,
+        };
+      }),
+      middle.evaluate((element) => getComputedStyle(element).backgroundColor),
+      start.boundingBox(),
+    ]);
+    await page.keyboard.up('Shift');
+    expect(startVisual).toMatchObject({
+      top: '1px',
+      left: '1px',
+      focusOverlay: 'none',
+    });
+    expect(startVisual.bgColor).not.toBe('rgb(255, 255, 255)');
+    expect(startVisual.bgColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(middleHoveredVisual).toBe(startVisual.bgColor);
+    expect(endVisual).toMatchObject({ bottom: '-1px', right: '-1px' });
     expect(startVisual.outline).not.toBe('none');
-    expect(middleBackground).not.toBe(normalBackground);
-    expect(startVisual.background).toBe(middleBackground);
+    expect(endVisual.outline).not.toBe('none');
     expect(selectedStartBox?.height).toBe(startBox?.height);
 
     await page.getByTestId('clear-range').click();
     await expect(page.getByTestId('range-value')).toHaveText('none');
     await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(0);
+  });
+
+  test('按下 Shift 后重新框选（含松手落在表体外）不会在旧单元格残留焦点蓝框', async ({ page }) => {
+    const scope = page.getByTestId('range-context-table');
+    const oldCell = scope.locator('.s-table-row[data-row-key="1"] td[data-column-id="name"]');
+    const newStart = scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="id"]');
+    const newEnd = scope.locator('.s-table-row[data-row-key="4"] td[data-column-id="department"]');
+
+    // 1. 点击旧单元格并按 Shift 触发浏览器 :focus-visible 键盘焦点态
+    await oldCell.click();
+    await page.keyboard.press('Shift');
+
+    // 2. 在新区域发起拖拽并在表体外松手，验证拖拽期间及松手后旧单元格均不残留焦点蓝框
+    const startBox = (await newStart.boundingBox())!;
+    const endBox = (await newEnd.boundingBox())!;
+    await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2);
+
+    const duringDragOldShadow = await oldCell.evaluate(
+      (element) => getComputedStyle(element, '::before').boxShadow
+    );
+    expect(duringDragOldShadow).toBe('none');
+
+    // 松手在表体外（不触发 tbody click）
+    await page.mouse.move(Math.max(2, startBox.x - 20), endBox.y + endBox.height / 2);
+    await page.mouse.up();
+
+    await expect(newStart).toBeFocused();
+    const afterDragOldShadow = await oldCell.evaluate(
+      (element) => getComputedStyle(element, '::before').boxShadow
+    );
+    const afterDragNewShadow = await newStart.evaluate(
+      (element) => getComputedStyle(element, '::before').boxShadow
+    );
+    expect(afterDragOldShadow).toBe('none');
+    expect(afterDragNewShadow).toBe('none');
+
+    // 3. Escape 清空选区后按住 Shift 重新拖拽，同样不残留旧单元格焦点蓝框
+    await page.keyboard.press('Escape');
+    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(0);
+    const row3Name = scope.locator('.s-table-row[data-row-key="3"] td[data-column-id="name"]');
+    const row3Box = (await row3Name.boundingBox())!;
+    await page.keyboard.down('Shift');
+    await page.mouse.move(row3Box.x + row3Box.width / 2, row3Box.y + row3Box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2);
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+
+    await expect(row3Name).toBeFocused();
+    const staleStartShadow = await newStart.evaluate(
+      (element) => getComputedStyle(element, '::before').boxShadow
+    );
+    expect(staleStartShadow).toBe('none');
+  });
+
+  test('框选后自动显示 cellRangePopover 弹出层计算合计与均值，并支持关闭与重新选区恢复', async ({
+    page,
+  }) => {
+    const scope = page.getByTestId('range-popover-table');
+    const popover = page.getByTestId('cell-range-popover-content');
+    await expect(popover).toHaveCount(0);
+
+    // 1. 拖拽框选 ID 列前 3 行（1, 2, 3）
+    const start = scope.locator('.s-table-row[data-row-key="1"] td[data-column-id="id"]');
+    const end = scope.locator('.s-table-row[data-row-key="3"] td[data-column-id="id"]');
+    await start.scrollIntoViewIfNeeded();
+    const startBox = (await start.boundingBox())!;
+    const endBox = (await end.boundingBox())!;
+    await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2);
+    // 拖拽过程中不遮挡视野
+    await expect(popover).toHaveCount(0);
+    await page.mouse.up();
+
+    // 2. 松手后弹出层显示且正确计算合计与均值
+    await expect(popover).toBeVisible();
+    await expect(page.getByTestId('range-popover-summary')).toHaveText('count=3,sum=6,avg=2');
+    const popBox = (await popover.boundingBox())!;
+    expect(popBox.width).toBeGreaterThan(0);
+    expect(popBox.height).toBeGreaterThan(0);
+
+    // 3. 点击关闭仅收起弹出层，不清空选区
+    await page.getByTestId('range-popover-close').click();
+    await expect(popover).toHaveCount(0);
+    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(3);
+
+    // 4. 重新拖拽选区（行 2–4：2, 3, 4）→ 弹出层自动恢复并更新计算结果
+    const row2 = scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="id"]');
+    const row4 = scope.locator('.s-table-row[data-row-key="4"] td[data-column-id="id"]');
+    const r2Box = (await row2.boundingBox())!;
+    const r4Box = (await row4.boundingBox())!;
+    await page.mouse.move(r2Box.x + r2Box.width / 2, r2Box.y + r2Box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(r4Box.x + r4Box.width / 2, r4Box.y + r4Box.height / 2);
+    await page.mouse.up();
+
+    await expect(popover).toBeVisible();
+    await expect(page.getByTestId('range-popover-summary')).toHaveText('count=3,sum=9,avg=3');
+
+    // 5. Escape 清空选区后弹出层自动消失
+    await row2.press('Escape');
+    await expect(popover).toHaveCount(0);
+  });
+
+  test('点击/拖拽序号列选中整行并支持 Ctrl+C / Ctrl+V 整行快速复制粘贴与多行平铺', async ({
+    page,
+    browserName,
+  }) => {
+    if (browserName === 'chromium') {
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    }
+    const scope = page.getByTestId('row-copy-paste-table');
+    const seqCell = (rowKey: number) =>
+      scope.locator(
+        `.s-table-row[data-row-key="${rowKey}"] td[data-column-id="S_TABLE_INTERNAL_COLUMN__SEQ"]`
+      );
+    const cellText = (rowKey: number, colId: string) =>
+      scope.locator(`.s-table-row[data-row-key="${rowKey}"] td[data-column-id="${colId}"]`);
+
+    // 1. 点击第 1 行序号格 → 整行业务列高亮（4 列），按 Ctrl+C 复制
+    await seqCell(1).scrollIntoViewIfNeeded();
+    await seqCell(1).click();
+    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(4);
+    await page.keyboard.press('ControlOrMeta+c');
+
+    // 2. 点击第 3 行序号格，按 Ctrl+V 粘贴 → 只读 ID 保留为 3，其余列更新为第 1 行内容
+    await seqCell(3).click();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(cellText(3, 'id')).toHaveText('3');
+    await expect(cellText(3, 'name')).toHaveText('Person 1');
+    await expect(cellText(3, 'department')).toHaveText('Engineering');
+    await expect(cellText(3, 'score')).toHaveText('90');
+
+    // 3. 拖拽第 4–5 行序号格，按 Ctrl+V → 第 1 行平铺写入第 4、5 两行，并保持 8 格高亮
+    const seq4Box = (await seqCell(4).boundingBox())!;
+    const seq5Box = (await seqCell(5).boundingBox())!;
+    await page.mouse.move(seq4Box.x + seq4Box.width / 2, seq4Box.y + seq4Box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(seq5Box.x + seq5Box.width / 2, seq5Box.y + seq5Box.height / 2);
+    await page.mouse.up();
+    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(8);
+
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(cellText(4, 'id')).toHaveText('4');
+    await expect(cellText(4, 'name')).toHaveText('Person 1');
+    await expect(cellText(5, 'id')).toHaveText('5');
+    await expect(cellText(5, 'name')).toHaveText('Person 1');
+    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(8);
+  });
+
+  test('框选覆盖选择列时按行翻转 Checkbox 选中状态，纯业务列框选不干扰行选择', async ({ page }) => {
+    const scope = page.getByTestId('range-row-toggle-table');
+    const selectedOutput = scope.getByTestId('range-toggle-selected');
+    await expect(selectedOutput).toHaveText('');
+
+    const dragBetween = async (
+      start: ReturnType<typeof scope.locator>,
+      end: ReturnType<typeof scope.locator>
+    ) => {
+      await start.scrollIntoViewIfNeeded();
+      const startBox = (await start.boundingBox())!;
+      const endBox = (await end.boundingBox())!;
+      await page.mouse.move(startBox.x + 4, startBox.y + startBox.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(endBox.x + 4, endBox.y + endBox.height / 2);
+      await page.mouse.up();
+    };
+
+    // 1. 框选行 1–3（覆盖选择列与 ID 列）→ 选中行 1,2,3
+    await dragBetween(
+      scope.locator('.s-table-row[data-row-key="1"] td[data-column-id="id"]'),
+      scope.locator(
+        '.s-table-row[data-row-key="3"] td[data-column-id="S_TABLE_INTERNAL_COLUMN__SELECTION"]'
+      )
+    );
+    await expect(selectedOutput).toHaveText('1,2,3');
+
+    // 2. 再次框选行 2–4（覆盖选择列与 ID 列）→ 行 2,3 取消选中、行 4 选中
+    await dragBetween(
+      scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="id"]'),
+      scope.locator(
+        '.s-table-row[data-row-key="4"] td[data-column-id="S_TABLE_INTERNAL_COLUMN__SELECTION"]'
+      )
+    );
+    await expect(selectedOutput).toHaveText('1,4');
+
+    // 3. 仅框选业务列（name → department）→ 不改变行选中状态
+    await dragBetween(
+      scope.locator('.s-table-row[data-row-key="1"] td[data-column-id="name"]'),
+      scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="department"]')
+    );
+    await expect(selectedOutput).toHaveText('1,4');
   });
 
   test('Ctrl+C 复制矩形文本，可取消事件返回 false 时禁止复制', async ({ page, browserName }) => {

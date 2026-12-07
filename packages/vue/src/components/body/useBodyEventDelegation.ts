@@ -1,60 +1,10 @@
 ﻿import type { Row, RowData, TableFeatures } from '@tanstack/vue-table';
+import type { BodyEventDispatcher, BodyEventMap } from '../../types';
 import { escapeCssAttributeValue } from '../../utils/dom';
 
-export type BodyEventMap<TData extends RowData> = {
-  rowContextMenu: [row: Row<TableFeatures, TData>, index: number, event: MouseEvent];
-  rowClick: [row: Row<TableFeatures, TData>, index: number, event: MouseEvent];
-  rowDoubleClick: [row: Row<TableFeatures, TData>, index: number, event: MouseEvent];
-  rowMouseenter: [row: Row<TableFeatures, TData>, index: number, event: MouseEvent];
-  rowMouseleave: [row: Row<TableFeatures, TData>, index: number, event: MouseEvent];
-  cellClick: [
-    row: Row<TableFeatures, TData>,
-    columnId: string,
-    index: number,
-    columnIndex: number,
-    event: MouseEvent,
-  ];
-  cellDoubleClick: [
-    row: Row<TableFeatures, TData>,
-    columnId: string,
-    index: number,
-    columnIndex: number,
-    event: MouseEvent,
-  ];
-  cellContextMenu: [
-    row: Row<TableFeatures, TData>,
-    columnId: string,
-    index: number,
-    columnIndex: number,
-    event: MouseEvent,
-  ];
-  cellMouseenter: [
-    row: Row<TableFeatures, TData>,
-    columnId: string,
-    index: number,
-    columnIndex: number,
-    event: MouseEvent,
-  ];
-  cellMouseleave: [
-    row: Row<TableFeatures, TData>,
-    columnId: string,
-    index: number,
-    columnIndex: number,
-    event: MouseEvent,
-  ];
-  cellKeydown: [
-    row: Row<TableFeatures, TData>,
-    columnId: string,
-    index: number,
-    columnIndex: number,
-    event: KeyboardEvent,
-  ];
-};
+export type { BodyEventMap };
 
-type BodyEventEmitter<TData extends RowData> = <TEvent extends keyof BodyEventMap<TData>>(
-  event: TEvent,
-  ...args: BodyEventMap<TData>[TEvent]
-) => void;
+type BodyEventEmitter<TData extends RowData> = BodyEventDispatcher<TData>;
 
 type BodyEventDelegationOptions<TData extends RowData> = {
   getRows: () => readonly Row<TableFeatures, TData>[];
@@ -67,6 +17,7 @@ type BodyEventDelegationOptions<TData extends RowData> = {
   consumeDragClick?: (event: MouseEvent) => boolean;
   onCellRangeMousedown: (rowId: string, columnId: string, event: MouseEvent) => void;
   onCellRangeMouseenter: (rowId: string, columnId: string, event: MouseEvent) => void;
+  onCellRangeContextMenu?: (rowId: string, columnId: string) => void;
   onCellRangeSelectAll?: () => void;
   onCellRangeMove?: (direction: 'up' | 'down' | 'left' | 'right') => void;
   onCellRangeExtend?: (direction: 'up' | 'down' | 'left' | 'right') => void;
@@ -80,6 +31,14 @@ type BodyEventDelegationOptions<TData extends RowData> = {
     columnIndex: number,
     direction: 'up' | 'down' | 'left' | 'right'
   ) => boolean;
+  /** 电子表格键盘进入编辑（F2 / Enter / 直接输入可见字符）；返回 true 表示已接管事件。 */
+  onStartKeyboardEdit?: (
+    row: Row<TableFeatures, TData>,
+    columnId: string,
+    initialValue?: string
+  ) => boolean;
+  /** Delete / Backspace 清空当前聚焦或框选的可编辑单元格；返回 true 表示已接管事件。 */
+  onClearKeyboardEdit?: (row: Row<TableFeatures, TData>, columnId: string) => boolean;
   onRowDragOver: (rowIndex: number, event: DragEvent) => void;
   emit: BodyEventEmitter<TData>;
 };
@@ -99,7 +58,7 @@ type EventCellHit<TData extends RowData> = EventRowHit<TData> & {
 const ROW_SELECTOR = '.s-table-row[data-row-index]';
 const CELL_SELECTOR = 'td.s-table-cell[data-column-id]';
 const INTERACTIVE_SELECTOR =
-  'button,input,select,textarea,option,[contenteditable="true"],.s-table-drag-handle,[draggable="true"]';
+  'button,input,select,textarea,option,[contenteditable="true"],.s-checkbox-wrapper,.s-radio-wrapper,.s-table-drag-handle,[draggable="true"]';
 const ARROW_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 /**
@@ -171,14 +130,39 @@ export const useBodyEventDelegation = <TData extends RowData>(
     };
   };
 
+  /** 将 DOM 焦点同步到当前框选锚点格，避免 mousedown.preventDefault 或键盘扩展后焦点滞留在选区外。 */
+  const syncBodyCellFocus = (
+    bodyElement: HTMLElement | null,
+    syncOptions: { fallbackCell?: HTMLElement | null; preventScroll?: boolean } = {}
+  ): boolean => {
+    if (!options.getKeyboardNavigation()) return false;
+    const focused = options.getCellRangeEnabled() ? options.getFocusedCell?.() : undefined;
+    const focusedElement = focused
+      ? bodyElement?.querySelector<HTMLElement>(
+          `td[data-row-id="${escapeCssAttributeValue(focused.rowId)}"][data-column-id="${escapeCssAttributeValue(focused.columnId)}"][tabindex]`
+        )
+      : undefined;
+    const targetCell = focusedElement ?? syncOptions.fallbackCell;
+    if (!targetCell) return false;
+    if (targetCell.ownerDocument.activeElement !== targetCell) {
+      targetCell.focus(syncOptions.preventScroll ? { preventScroll: true } : undefined);
+    }
+    return true;
+  };
+
   const handleBodyMousedown = (event: MouseEvent) => {
     if (!options.getCellRangeEnabled()) return;
+    // 仅鼠标左键发起框选，右键/中键不覆盖已有选区。
+    if (event.button !== 0) return;
     const target = event.target as Element | null;
     if (target?.closest(INTERACTIVE_SELECTOR)) return;
     const cell = getEventCell(event);
     if (!cell) return;
     event.preventDefault();
     options.onCellRangeMousedown(cell.row.id, cell.columnId, event);
+    // mousedown 阻止默认行为会阻断浏览器转移焦点；立即将 DOM 焦点同步到活动选区锚点，
+    // 防止拖拽期间或松手落在表体/控件外时旧单元格残留 :focus-visible 蓝框。
+    syncBodyCellFocus(event.currentTarget as HTMLElement | null, { preventScroll: true });
   };
 
   /** click/dblclick/contextmenu 共用的「行 + 格」双派发路径。 */
@@ -212,13 +196,9 @@ export const useBodyEventDelegation = <TData extends RowData>(
     ) {
       // 框选激活时 DOM 焦点跟随 TanStack 的活动单元格：
       // Shift+Click / 拖拽只移动范围角点，不应把焦点留在范围外的点击格上。
-      const focused = options.getCellRangeEnabled() ? options.getFocusedCell?.() : undefined;
-      const focusedElement = focused
-        ? (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(
-            `td[data-row-id="${escapeCssAttributeValue(focused.rowId)}"][data-column-id="${escapeCssAttributeValue(focused.columnId)}"][tabindex]`
-          )
-        : undefined;
-      (focusedElement ?? target?.closest<HTMLElement>('td[tabindex]'))?.focus();
+      syncBodyCellFocus(event.currentTarget as HTMLElement | null, {
+        fallbackCell: target?.closest<HTMLElement>('td[tabindex]'),
+      });
     }
   };
 
@@ -242,7 +222,11 @@ export const useBodyEventDelegation = <TData extends RowData>(
     emitRowAndCell(
       event,
       (hit) => options.emit('rowContextMenu', hit.row, hit.index, event),
-      (cell) =>
+      (cell) => {
+        if (options.getCellRangeEnabled()) {
+          options.onCellRangeContextMenu?.(cell.row.id, cell.columnId);
+          syncBodyCellFocus(event.currentTarget as HTMLElement | null, { preventScroll: true });
+        }
         options.emit(
           'cellContextMenu',
           cell.row,
@@ -250,7 +234,8 @@ export const useBodyEventDelegation = <TData extends RowData>(
           cell.index,
           cell.columnIndex,
           event
-        )
+        );
+      }
     );
   };
 
@@ -260,17 +245,21 @@ export const useBodyEventDelegation = <TData extends RowData>(
     if (hit) options.onRowDragOver(hit.index, event);
   };
 
-  const handleBodyMouseover = (event: MouseEvent) => {
+  const handleBodyHoverBoundary = (
+    event: MouseEvent,
+    rowEvent: 'rowMouseEnter' | 'rowMouseLeave',
+    cellEvent: 'cellMouseEnter' | 'cellMouseLeave',
+    notifyRangeEnter: boolean
+  ) => {
     const hit = getEventRow(event);
-    const relatedRowElement = findOwnedElement<Element>(
+    const relatedRow = findOwnedElement<Element>(
       event.relatedTarget,
       ROW_SELECTOR,
       event.currentTarget
     );
-    if (hit && relatedRowElement !== hit.rowElement) {
-      options.emit('rowMouseenter', hit.row, hit.index, event);
+    if (hit && relatedRow !== hit.rowElement) {
+      options.emit(rowEvent, hit.row, hit.index, event);
     }
-
     const cell = getEventCell(event, hit);
     if (!cell) return;
     const relatedCell = findOwnedElement<Element>(
@@ -279,42 +268,47 @@ export const useBodyEventDelegation = <TData extends RowData>(
       event.currentTarget
     );
     if (relatedCell === cell.cellElement) return;
-    options.emit('cellMouseenter', cell.row, cell.columnId, cell.index, cell.columnIndex, event);
-    if (options.getCellRangeEnabled()) {
+    options.emit(cellEvent, cell.row, cell.columnId, cell.index, cell.columnIndex, event);
+    if (notifyRangeEnter && options.getCellRangeEnabled()) {
       options.onCellRangeMouseenter(cell.row.id, cell.columnId, event);
     }
   };
 
-  const handleBodyMouseout = (event: MouseEvent) => {
-    const hit = getEventRow(event);
-    const relatedRowElement = findOwnedElement<Element>(
-      event.relatedTarget,
-      ROW_SELECTOR,
-      event.currentTarget
-    );
-    if (hit && relatedRowElement !== hit.rowElement) {
-      options.emit('rowMouseleave', hit.row, hit.index, event);
-    }
+  const handleBodyMouseover = (event: MouseEvent) =>
+    handleBodyHoverBoundary(event, 'rowMouseEnter', 'cellMouseEnter', true);
 
-    const cell = getEventCell(event, hit);
-    if (!cell) return;
-    const relatedCell = findOwnedElement<Element>(
-      event.relatedTarget,
-      CELL_SELECTOR,
-      event.currentTarget
-    );
-    if (relatedCell === cell.cellElement) return;
-    options.emit('cellMouseleave', cell.row, cell.columnId, cell.index, cell.columnIndex, event);
-  };
+  const handleBodyMouseout = (event: MouseEvent) =>
+    handleBodyHoverBoundary(event, 'rowMouseLeave', 'cellMouseLeave', false);
 
   const handleBodyKeydown = (event: KeyboardEvent) => {
     const cell = getEventCell(event);
     if (!cell) return;
-    options.emit('cellKeydown', cell.row, cell.columnId, cell.index, cell.columnIndex, event);
+    options.emit('cellKeyDown', cell.row, cell.columnId, cell.index, cell.columnIndex, event);
     if (event.defaultPrevented) return;
     if (!options.getKeyboardNavigation()) return;
     // 单元格内部的按钮、输入框和业务编辑器拥有自己的键盘交互。
     if (event.target !== cell.cellElement || cell.cellElement.isContentEditable) return;
+
+    // 电子表格键盘编辑入口：F2 / Enter 保留原值编辑，Delete / Backspace 清空，
+    // 直接键入可见字符覆写进入编辑（仅在非修饰键、非组合输入法且单元格允许键盘编辑时生效）。
+    if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (event.key === 'F2' || event.key === 'Enter') {
+        if (options.onStartKeyboardEdit?.(cell.row, cell.columnId)) {
+          event.preventDefault();
+          return;
+        }
+      } else if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (options.onClearKeyboardEdit?.(cell.row, cell.columnId)) {
+          event.preventDefault();
+          return;
+        }
+      } else if (event.key.length === 1 && !event.isComposing && event.key !== ' ') {
+        if (options.onStartKeyboardEdit?.(cell.row, cell.columnId, event.key)) {
+          event.preventDefault();
+          return;
+        }
+      }
+    }
 
     if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
       if (options.getCellRangeEnabled()) {
@@ -363,11 +357,18 @@ export const useBodyEventDelegation = <TData extends RowData>(
           event.preventDefault();
           if (event.ctrlKey || event.metaKey) {
             options.onCellRangeExtendToEdge?.(direction);
+          } else {
+            options.onCellRangeExtend?.(direction);
+          }
+          syncBodyCellFocus(event.currentTarget as HTMLElement | null);
+          return;
+        }
+        if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+          options.onCellRangeMove?.(direction);
+          if (syncBodyCellFocus(event.currentTarget as HTMLElement | null)) {
+            event.preventDefault();
             return;
           }
-          options.onCellRangeExtend?.(direction);
-        } else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-          options.onCellRangeMove?.(direction);
         }
       }
     }
@@ -405,11 +406,23 @@ export const useBodyEventDelegation = <TData extends RowData>(
         }
       }
     } else {
-      let nextRow =
-        event.key === 'ArrowUp' ? currentRow.previousElementSibling : currentRow.nextElementSibling;
-      while (nextRow && !nextRow.matches('tr.s-table-row')) {
+      const currentRowIndex = Number(currentRow.getAttribute('data-row-index'));
+      const delta = event.key === 'ArrowUp' ? -1 : 1;
+      const bodyElement = event.currentTarget as HTMLElement | null;
+      let nextRow: Element | null = Number.isInteger(currentRowIndex)
+        ? (bodyElement?.querySelector(
+            `tr.s-table-row[data-row-index="${currentRowIndex + delta}"]`
+          ) ?? null)
+        : null;
+      if (!nextRow) {
         nextRow =
-          event.key === 'ArrowUp' ? nextRow.previousElementSibling : nextRow.nextElementSibling;
+          event.key === 'ArrowUp'
+            ? currentRow.previousElementSibling
+            : currentRow.nextElementSibling;
+        while (nextRow && !nextRow.matches('tr.s-table-row')) {
+          nextRow =
+            event.key === 'ArrowUp' ? nextRow.previousElementSibling : nextRow.nextElementSibling;
+        }
       }
       const columnId = current.dataset.columnId;
       if (columnId) {

@@ -42,6 +42,7 @@ const en_US: STableLocale = {
     searchColumn: 'Search column',
     clearSearch: 'Clear search',
     contextMenu: 'Row actions',
+    cellRangePopover: 'Cell range popover',
     expandTrigger: 'Expand or collapse row',
     selectionDropdown: 'Selection actions menu',
     columnMenu: 'Column menu',

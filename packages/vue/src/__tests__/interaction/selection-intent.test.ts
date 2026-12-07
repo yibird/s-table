@@ -80,7 +80,7 @@ describe('选择意图', () => {
     expect(Object.keys(table.options.state?.rowSelection ?? {})).toHaveLength(1);
     expect(host.querySelector('.s-table-row-selected')).not.toBeNull();
 
-    tableRef.value!.toggleRowSelection(dataSource[500]!, false);
+    tableRef.value!.toggleRowSelection(500, false);
     await nextTick();
     expect(tableRef.value!.getSelectionIntent()).toEqual({
       mode: 'all',
@@ -139,7 +139,7 @@ describe('选择意图', () => {
     host = mounted.host;
     await nextTick();
 
-    tableRef.value!.toggleRowSelection({ id: 1, name: 'Ada' }, true);
+    tableRef.value!.toggleRowSelection(999, true);
     expect(updates).toEqual([]);
     tableRef.value!.setSelectionIntent({ mode: 'include', includedRowKeys: [1] });
     expect(updates).toEqual([{ mode: 'include', includedRowKeys: [1] }]);

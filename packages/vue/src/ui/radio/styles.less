@@ -1,6 +1,6 @@
 @import '../../styles/mixins.less';
 
-// Radio 样式
+// Radio 样式（14 / 16 / 18 精细尺寸阶梯，与 Checkbox 视觉对齐）
 .s-radio-wrapper {
   display: inline-flex;
   align-items: center;
@@ -13,53 +13,13 @@
   user-select: none;
   border-radius: var(--s-radius-md);
 
-  // ── 尺寸 ──
-  &-small {
-    font-size: 12px;
-
-    .s-radio-inner {
-      width: 16px;
-      height: 16px;
-    }
-  }
-
-  &-middle {
-    font-size: 14px;
-  }
-
-  &-large {
-    font-size: 16px;
-
-    .s-radio-inner {
-      width: 20px;
-      height: 20px;
-    }
-  }
-
-  // ── 禁用 ──
-  &-disabled {
-    cursor: not-allowed;
-    color: var(--s-color-text-quaternary);
-
-    .s-radio-inner {
-      background-color: var(--s-color-bg-disabled);
-      border-color: var(--s-color-border-control);
-    }
-  }
-
-  // ── Hover（未选中时）──
-  &:not(&-checked):not(&-disabled):hover {
-    .s-radio-inner {
-      border-color: var(--s-primary-color);
-    }
-  }
-
   // ── 内部元素 ──
   .s-radio {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     position: relative;
+    flex-shrink: 0;
   }
 
   .s-radio-input {
@@ -78,8 +38,9 @@
 
   .s-radio-inner {
     display: block;
-    width: 18px;
-    height: 18px;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
     border: 1px solid var(--s-color-border-control);
     border-radius: 50%;
     background-color: var(--s-color-bg-cell);
@@ -94,8 +55,8 @@
       position: absolute;
       top: 50%;
       left: 50%;
-      width: 9px;
-      height: 9px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background-color: var(--s-primary-color);
       transform: translate(-50%, -50%) scale(0);
@@ -106,6 +67,57 @@
   .s-radio-label {
     display: inline-flex;
     align-items: center;
+  }
+
+  // ── 尺寸 ──
+  &-small {
+    font-size: 12px;
+
+    .s-radio-inner {
+      width: 14px;
+      height: 14px;
+
+      &::after {
+        width: 6px;
+        height: 6px;
+      }
+    }
+  }
+
+  &-middle {
+    font-size: 14px;
+  }
+
+  &-large {
+    font-size: 16px;
+
+    .s-radio-inner {
+      width: 18px;
+      height: 18px;
+
+      &::after {
+        width: 10px;
+        height: 10px;
+      }
+    }
+  }
+
+  // ── 禁用 ──
+  &-disabled {
+    cursor: not-allowed;
+    color: var(--_s-text-quaternary);
+
+    .s-radio-inner {
+      background-color: var(--s-color-bg-disabled);
+      border-color: var(--s-color-border-control);
+    }
+  }
+
+  // ── Hover（未选中时）──
+  &:not(&-checked):not(&-disabled):hover {
+    .s-radio-inner {
+      border-color: var(--_s-primary-text);
+    }
   }
 }
 
@@ -119,11 +131,8 @@
     }
   }
 
-  &:hover .s-radio-inner {
-    border-color: var(
-      --s-primary-color-hover,
-      color-mix(in srgb, var(--s-primary-color, #1677ff) 80%, white)
-    );
+  &:not(.s-radio-wrapper-disabled):hover .s-radio-inner {
+    border-color: var(--_s-primary-hover);
   }
 
   &.s-radio-wrapper-disabled .s-radio-inner {

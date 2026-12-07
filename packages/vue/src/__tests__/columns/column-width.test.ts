@@ -109,7 +109,25 @@ describe('列宽 <col> 输出策略', () => {
       (cell) => cell.textContent?.trim() === 'Identity'
     );
     expect(groupHeader?.classList.contains('s-table-cell-fixed-left')).toBe(true);
+    expect(groupHeader?.classList.contains('s-table-cell-fixed-left-last')).toBe(true);
     expect(getResolvedPosition(groupHeader!, 'left')).toBe('50px');
+  });
+
+  it('固定列精准标记边界类名 s-table-cell-fixed-left-last 与 s-table-cell-fixed-right-first', async () => {
+    await mount([
+      { id: 'a', accessorKey: 'id', header: 'A', fixed: 'left', width: 60 },
+      { id: 'b', accessorKey: 'name', header: 'B', fixed: 'left', width: 80 },
+      { id: 'c', accessorKey: 'name', header: 'C', width: 120 },
+      { id: 'd', accessorKey: 'id', header: 'D', fixed: 'right', width: 70 },
+      { id: 'e', accessorKey: 'name', header: 'E', fixed: 'right', width: 70 },
+    ]);
+
+    const headerById = (id: string) =>
+      host!.querySelector<HTMLTableCellElement>(`thead th[data-column-id="${id}"]`)!;
+    expect(headerById('a').classList.contains('s-table-cell-fixed-left-last')).toBe(false);
+    expect(headerById('b').classList.contains('s-table-cell-fixed-left-last')).toBe(true);
+    expect(headerById('d').classList.contains('s-table-cell-fixed-right-first')).toBe(true);
+    expect(headerById('e').classList.contains('s-table-cell-fixed-right-first')).toBe(false);
   });
 
   it('响应式修改前置固定列宽度后刷新后sticky 偏移', async () => {

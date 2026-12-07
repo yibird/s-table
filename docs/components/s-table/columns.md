@@ -93,12 +93,12 @@ const scoreColumn: STableColumn<User, number> = {
 
 ## 分组表头与单元格合并
 
-分组列通过 `columns` 嵌套。`onCell` 可返回 `rowSpan` / `colSpan`；返回 `0` 表示该单元格被相邻单元格覆盖。`spanRows` 和 `spanColumns` 则使用 TanStack 的相邻单元格合并能力。
+分组列通过 `columns` 嵌套。单元格合并使用 TanStack 原生的 `spanRows`（合并相邻等值行）和 `spanColumns`（跨列声明）。
 
 <demo vue="../../demos/s-table/group-header.vue" />
 
 ::: warning
-手工合并依赖当前行索引。排序、过滤或分页后，应确保 `onCell` 的合并算法仍与当前行顺序一致。虚拟列表中使用跨行合并前也需要验证滚动布局。
+虚拟列表中使用跨行合并前需要结合排序/过滤顺序验证滚动布局。
 :::
 
 ## 行分组与聚合

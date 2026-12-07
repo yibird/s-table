@@ -12,6 +12,7 @@ import type {
 import type {
   STableCellRange,
   STableCopyOptions,
+  STableEditPatch,
   STableEditingState,
   STableFilterValue,
   STableSortItem,
@@ -45,9 +46,9 @@ export interface STableInstance<TData extends RowData = RowData> {
    */
   clearSelection(): void;
   /**
-   * @desc 切换某行选中状态
+   * @desc 按公开行键切换某行选中状态；传入 `selected` 可显式指定选中或取消。
    */
-  toggleRowSelection(row: TData, selected?: boolean): void;
+  toggleRowSelection(rowKey: STableRowKey, selected?: boolean): void;
 
   // ============ 排序/过滤/搜索 ============
   /** 清除指定列的排序；不传 columnId 时清除全部排序。 */
@@ -67,7 +68,7 @@ export interface STableInstance<TData extends RowData = RowData> {
   /** 获取当前过滤条件快照（列为空时不包含该键）。 */
   getFilters(): Record<string, STableFilterValue[]>;
   /** 获取当前搜索词快照（空搜索词不包含该键）。 */
-  getSearch(): Record<string, string>;
+  getSearches(): Record<string, string>;
   /** 清除指定列的筛选；不传 columnId 时清除全部非受控列筛选。 */
   clearFilter(columnId?: string): void;
   /** 重置筛选为各列 `defaultFilteredValues`。 */
@@ -84,8 +85,18 @@ export interface STableInstance<TData extends RowData = RowData> {
   setEditValue(columnId: string, value: unknown): void;
   commitEdit(): Promise<boolean>;
   cancelEdit(): void;
+  /** 获取 `updateMode: 'patch'` 下尚未写回 `dataSource` 的全部脏行补丁快照。 */
+  getDirtyChanges(): STableEditPatch<TData>[];
+  /** 清理指定行（或全部）脏单元格补丁与脏标记，恢复原始数据源展示。 */
+  clearDirtyChanges(rowKeys?: STableRowKey[]): void;
+  /** O(1) 命令式批量更新单元格展示值（不重建 coreRowModel），返回生效行数。 */
+  applyCellPatches(
+    patches: ReadonlyArray<{ rowKey: STableRowKey; values: Record<string, unknown> }>
+  ): number;
   /** 复制当前框选范围。监听器拒绝或没有范围时返回空串。 */
   copyCellRange(options?: STableCopyOptions): Promise<string>;
+  /** 将 TSV 文本（或系统剪贴板/同表最近一次复制内容）粘贴到当前框选区域或焦点单元格，返回生效行数。 */
+  pasteCellRange(text?: string): Promise<number>;
 
   // ============ 数据快照 ============
   /** 获取过滤、排序后且分页前的全部数据快照（手动分页时返回 dataSource）。 */
@@ -240,9 +251,9 @@ export interface STableInstance<TData extends RowData = RowData> {
   /** 获取用户调整过的列宽快照（仅包含存在于 sizing 状态中的列）。 */
   getColumnSizing(): Record<string, number>;
   /** 获取指定列的当前宽度（含显式宽度与默认宽度）；列不存在时返回 undefined。 */
-  getColumnWidth(columnId: string): number | undefined;
+  getColumnSize(columnId: string): number | undefined;
   /** 设置指定列宽度；宽度会收敛到列定义的 minSize / maxSize。 */
-  setColumnSizing(columnId: string, width: number): boolean;
+  setColumnSize(columnId: string, width: number): boolean;
   /** 清除用户调整过的列宽，恢复列定义的 width / 默认值。 */
   resetColumnSizing(): void;
 }

@@ -225,8 +225,8 @@ describe('审查回归：分页与选择语义', () => {
     host = mounted.host;
     await nextTick();
 
-    instance!.toggleRowSelection(childB0, true);
-    instance!.toggleRowSelection(childA1, true);
+    instance!.toggleRowSelection('child-b0', true);
+    instance!.toggleRowSelection('child-a1', true);
     instance!.expandRow('child-b0');
     instance!.expandRow('child-a1');
     await nextTick();
@@ -261,7 +261,7 @@ describe('审查回归：分页与选择语义', () => {
     await nextTick();
 
     rowKeyCalls = 0;
-    instance!.toggleRowSelection(data.at(-1)!, true);
+    instance!.toggleRowSelection(5000, true);
     await nextTick();
 
     expect(instance!.getSelectedRowKeys()).toEqual([5000]);
@@ -565,8 +565,8 @@ describe('审查回归：分页与选择语义', () => {
     host = mounted.host;
     await nextTick();
 
-    instance!.toggleRowSelection(data[0]!, true);
-    instance!.toggleRowSelection(data[1]!, true);
+    instance!.toggleRowSelection(1, true);
+    instance!.toggleRowSelection('1', true);
     await nextTick();
 
     expect(instance!.getSelectedRowKeys()).toEqual([1, '1']);
@@ -599,7 +599,7 @@ describe('审查回归：分页与选择语义', () => {
         ref: (value: unknown) => {
           api = value as STableInstance<Row>;
         },
-        onPinnedRowsChange: pinned,
+        'onUpdate:pinnedRowKeys': pinned,
         'onUpdate:expandedRowKeys': expanded,
       }));
       ({ app, host } = mounted);
@@ -717,7 +717,7 @@ describe('审查回归：TanStack 缓存失效', () => {
 
     state.rowKey = 'name';
     await nextTick();
-    instance!.toggleRowSelection(data[0]!, true);
+    instance!.toggleRowSelection('a', true);
     await nextTick();
 
     expect(instance!.getSelectedRowKeys()).toEqual(['a']);

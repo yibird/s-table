@@ -1,7 +1,7 @@
 <template>
   <Teleport v-if="teleportTarget" :to="teleportTarget">
     <div
-      v-if="isOpen && row"
+      v-if="isOpen"
       ref="floatingRef"
       class="s-table-context-menu"
       :style="[floatingStyles, themeStyle]"
@@ -12,28 +12,24 @@
     >
       <Transition name="scale-down" appear>
         <div class="s-table-context-menu-inner">
-          <slot :row="row" :row-index="rowIndex" :close="close" />
+          <slot />
         </div>
       </Transition>
     </div>
   </Teleport>
 </template>
 
-<script lang="ts" setup generic="TData extends RowData = RowData">
+<script lang="ts" setup>
 import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import { useFloating, offset, flip, shift, autoUpdate } from '@floating-ui/vue';
-import type { RowData } from '@tanstack/vue-table';
 import type { STableThemeVariables } from '../../theme/useThemeVariables';
 import { getOwnerDocument } from '../../utils/dom';
-import type { STableContextMenuSlotContext } from '../../types';
 
 const props = withDefaults(
   defineProps<{
     isOpen?: boolean;
     posX?: number;
     posY?: number;
-    row?: TData | null;
-    rowIndex?: number;
     close?: () => void;
     ariaLabel?: string;
     themeStyle?: STableThemeVariables;
@@ -46,8 +42,6 @@ const props = withDefaults(
     isOpen: false,
     posX: 0,
     posY: 0,
-    row: null,
-    rowIndex: -1,
     close: () => {},
     ariaLabel: 'Row actions',
     themeStyle: () => ({}),
@@ -56,9 +50,8 @@ const props = withDefaults(
   }
 );
 
-/** 默认插槽与表格公开的 `contextMenu` 共享同一套作用域类型。 */
 defineSlots<{
-  default?: (scope: STableContextMenuSlotContext<TData>) => unknown;
+  default?: () => unknown;
 }>();
 
 const teleportTarget = computed<HTMLElement | null>(() => {

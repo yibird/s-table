@@ -81,7 +81,6 @@ const CELL_RENDER_TOKEN_FIELDS = {
   footer: null,
   meta: null,
   accessorKey: null,
-  dataIndex: null,
   accessorFn: null,
   cell: null,
   width: null,
@@ -92,7 +91,6 @@ const CELL_RENDER_TOKEN_FIELDS = {
   draggable: null,
   resizable: null,
   hidden: null,
-  responsive: null,
   sorter: null,
   sortDirections: null,
   defaultSortOrder: null,
@@ -118,7 +116,6 @@ const CELL_RENDER_TOKEN_FIELDS = {
   valueSetter: null,
   spanRows: null,
   spanColumns: null,
-  onCell: null,
   autoHeight: null,
   groupable: null,
   getGroupingValue: null,
@@ -192,8 +189,7 @@ const normalizeColumn = <
     inheritedFixed
   );
   const columnId = resolveColumnId(column);
-  // Ant Design 风格 dataIndex 作为 accessorKey 的别名；同一列两者都提供时 accessorKey 优先。
-  const accessorKey = column.accessorKey ?? column.dataIndex;
+  const accessorKey = column.accessorKey;
 
   // 用户比较器只接触原始记录；升降序反转和 sorter=true 的类型选择交给 TanStack。
   const userSorter = column.sorter;

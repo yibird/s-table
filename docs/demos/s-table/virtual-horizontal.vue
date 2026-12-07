@@ -43,8 +43,7 @@ const virtual: STableVirtualProps = {
   y: true,
   x: true,
   rowHeight: 47,
-  overscan: 20,
-  columnOverscan: 3,
+  overscan: { y: 20, x: 3 },
   columnEstimateSize: 120,
 };
 </script>

@@ -108,25 +108,6 @@ describe('解耦列 API + createSTableColumnHelper', () => {
     expectTypeOf(score).toEqualTypeOf<STableAccessorKeyColumn<User, number>>();
   });
 
-  it('仅声accessorKey 的列也能解析 onCell 配置', async () => {
-    const columns: STableColumn<User>[] = [
-      {
-        accessorKey: 'name',
-        header: '姓名',
-        onCell: (_record, rowIndex) => ({ rowSpan: rowIndex === 0 ? 2 : 0 }),
-      },
-    ];
-
-    const mounted = mountSTable<User>({ columns, dataSource: data, rowKey: 'id' });
-    app = mounted.app;
-    host = mounted.host;
-    await nextTick();
-
-    const cells = host.querySelectorAll('tbody td.s-table-cell');
-    expect(cells).toHaveLength(1);
-    expect(cells[0]?.getAttribute('rowspan')).toBe('2');
-  });
-
   it('spanRows 直接复用 TanStack cellSpanningFeature', async () => {
     const columns: STableColumn<User>[] = [{ accessorKey: 'name', header: '姓名', spanRows: true }];
     const repeatedData: User[] = [
@@ -216,21 +197,26 @@ describe('解耦列 API + createSTableColumnHelper', () => {
     expect(firstBodyRowCells()).toEqual(['Tom']);
   });
 
-  it('响应式添加和移除 onCell 后会刷新已有行，而不是被 v-memo 锁住', async () => {
+  it('响应式添加和移除 spanRows 后会刷新已有行，而不是被缓存锁住', async () => {
+    const repeatedData: User[] = [
+      { id: 1, name: 'Tom', score: 90 },
+      { id: 2, name: 'Tom', score: 80 },
+    ];
     const columns = reactive([{ id: 'name', accessorKey: 'name', header: '姓名' }] as Array<
       Record<string, unknown>
     >) as unknown as STableColumn<User>[];
-    const mounted = mountSTable<User>(() => ({ columns, dataSource: data, rowKey: 'id' }));
+    const mounted = mountSTable<User>(() => ({ columns, dataSource: repeatedData, rowKey: 'id' }));
     app = mounted.app;
     host = mounted.host;
     await nextTick();
     expect(host.querySelectorAll('tbody td.s-table-cell')).toHaveLength(2);
 
-    columns[0]!.onCell = () => ({ rowSpan: 0 });
+    columns[0]!.spanRows = true;
     await nextTick();
-    expect(host.querySelectorAll('tbody td.s-table-cell')).toHaveLength(0);
+    expect(host.querySelectorAll('tbody td.s-table-cell')).toHaveLength(1);
+    expect(host.querySelector('tbody td.s-table-cell')?.getAttribute('rowspan')).toBe('2');
 
-    delete columns[0]!.onCell;
+    delete columns[0]!.spanRows;
     await nextTick();
     expect(host.querySelectorAll('tbody td.s-table-cell')).toHaveLength(2);
   });

@@ -32,10 +32,10 @@
   &-disabled {
     .s-pagination-item {
       cursor: not-allowed;
-      color: var(--s-color-text-quaternary);
+      color: var(--_s-text-quaternary);
 
       &:hover {
-        color: var(--s-color-text-quaternary);
+        color: var(--_s-text-quaternary);
         border-color: var(--s-color-border-control);
       }
     }
@@ -50,10 +50,12 @@
       height: var(--s-control-height-sm);
       line-height: 22px;
       font-size: 12px;
+      border-radius: var(--s-radius-sm);
     }
 
     .s-pagination-quick-jumper-input {
       height: var(--s-control-height-sm);
+      border-radius: var(--s-radius-sm);
     }
 
     .s-pagination-prev,
@@ -66,8 +68,8 @@
 
   &-middle {
     .s-pagination-item {
-      min-width: 32px;
-      height: 32px;
+      min-width: var(--s-control-height-md);
+      height: var(--s-control-height-md);
       line-height: 30px;
     }
 
@@ -107,8 +109,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 32px;
-    height: 32px;
+    min-width: var(--s-control-height-md);
+    height: var(--s-control-height-md);
     padding: 0 6px;
     border: 1px solid var(--s-color-border-control);
     border-radius: var(--s-radius-md);
@@ -119,13 +121,14 @@
       border-color var(--s-duration-fast) var(--s-ease-out),
       background-color var(--s-duration-fast) var(--s-ease-out);
     font-family: inherit;
+    font-variant-numeric: tabular-nums;
     outline: none;
     box-sizing: border-box;
     color: var(--s-color-text);
 
     &:hover {
-      color: var(--s-primary-color);
-      border-color: var(--s-primary-color);
+      color: var(--_s-primary-text);
+      border-color: var(--_s-primary-text);
     }
 
     // 键盘焦点指示（WCAG 2.4.7）：统一焦点环 token。
@@ -134,24 +137,24 @@
     }
 
     &-active {
-      color: var(--s-primary-color);
-      border-color: var(--s-primary-color);
+      color: var(--_s-primary-text);
+      border-color: var(--_s-primary-text);
       font-weight: 600;
 
       &:hover {
-        color: var(--s-primary-color);
-        border-color: var(--s-primary-color);
+        color: var(--_s-primary-text);
+        border-color: var(--_s-primary-text);
       }
     }
 
     &-disabled {
       cursor: not-allowed;
-      color: var(--s-color-text-quaternary);
+      color: var(--_s-text-quaternary);
       border-color: var(--s-color-border-control);
       background-color: var(--s-color-bg-disabled);
 
       &:hover {
-        color: var(--s-color-text-quaternary);
+        color: var(--_s-text-quaternary);
         border-color: var(--s-color-border-control);
       }
     }
@@ -199,15 +202,16 @@
   }
 
   .s-pagination-jump-icon {
-    color: var(--s-color-text-quaternary);
+    color: var(--_s-text-quaternary);
     letter-spacing: 1px;
     font-size: 12px;
   }
 
   // ── 辅助区域 ──
   .s-pagination-total-text {
-    color: var(--s-color-text);
-    margin-right: 8px;
+    color: var(--s-color-text-secondary);
+    font-variant-numeric: tabular-nums;
+    margin-inline-end: 8px;
     white-space: nowrap;
   }
 
@@ -217,14 +221,14 @@
     width: auto;
     min-width: 104px;
     flex: 0 0 auto;
-    margin-left: 8px;
+    margin-inline-start: 8px;
   }
 
   .s-pagination-quick-jumper {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin-left: 8px;
+    margin-inline-start: 8px;
     color: var(--s-color-text);
     white-space: nowrap;
 
@@ -239,6 +243,7 @@
       outline: none;
       font-size: inherit;
       font-family: inherit;
+      font-variant-numeric: tabular-nums;
       text-align: center;
       transition:
         border-color var(--s-duration-fast) var(--s-ease-out),
@@ -248,17 +253,17 @@
       &:disabled {
         cursor: not-allowed;
         background-color: var(--s-color-bg-disabled);
-        color: var(--s-color-text-quaternary);
+        color: var(--_s-text-quaternary);
       }
 
       &:hover {
-        border-color: var(--s-primary-color);
+        border-color: var(--_s-primary-text);
       }
 
       &:focus {
-        border-color: var(--s-primary-color);
+        border-color: var(--_s-primary-text);
         box-shadow: 0 0 0 var(--s-focus-ring-width)
-          color-mix(in srgb, var(--s-primary-color) 12%, transparent);
+          color-mix(in srgb, var(--_s-primary-text) 14%, transparent);
       }
     }
   }
@@ -266,15 +271,15 @@
   // ── 紧凑模式 ──
   &-compact {
     .s-pagination-item {
-      min-width: 24px;
-      height: 24px;
+      min-width: var(--s-control-height-sm);
+      height: var(--s-control-height-sm);
       line-height: 22px;
       font-size: 12px;
-      margin-right: 4px;
+      margin-inline-end: 4px;
     }
 
     .s-pagination-total-text {
-      margin-right: 4px;
+      margin-inline-end: 4px;
     }
   }
 }

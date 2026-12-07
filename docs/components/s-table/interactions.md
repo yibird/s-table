@@ -4,11 +4,12 @@ STable 提供面向数据工作台的单元格框选、键盘范围操作与原�
 
 ## 单元格范围选择
 
-`cellRangeSelection` 支持 `true`、`'single'`（单选区间）或配置对象；`rangeSelection` 是对齐 Surely Vue 的别名。内置以下交互：
+`cellRangeSelection` 支持 `true`、`'single'`（单选区间）或配置对象。内置以下交互：
 
 - **方向键**：点击单元格后，上下左右移动选区。
 - **Tab / Shift+Tab**：移动到下一个 / 上一个单元格，跨行自动首尾衔接。
 - **拖拽**：从单元格按下并拖动，连续扩展矩形范围。
+- **点击 / 拖拽序号列（`seq`）**：单击序号格一键选中整行全部业务列，拖拽或 `Shift + 点击` 选中连续多行，配合 `Ctrl / ⌘ + C / V` 快速完成整行复制粘贴。
 - **Ctrl / ⌘ + 拖拽**：在 `multi` 未关闭时追加或切换多个区间。
 - **Shift + 点击**：以当前 focus 单元格为锚点，选中到点击单元格之间的矩形。
 - **Ctrl / ⌘ + Shift + 方向键**：把选区扩展到该方向最后一个可选单元格。
@@ -19,9 +20,15 @@ STable 提供面向数据工作台的单元格框选、键盘范围操作与原�
 
 `cellRangeChange` 在范围变化时触发，也可能返回 `null`；`cellRangeSelect` 在一次框选完成后触发，并返回范围覆盖的行记录。
 
-框选的范围、边界和单元格值直接由 TanStack Table 的 `cellSelectionFeature` 提供。选择列可以参与框选并同步行选择；展开列、序号列和拖拽句柄等内部列会关闭 `enableCellSelection`。复制阶段仍统一过滤所有内部列，单区间复制的 `columnIds` 只包含业务列，多区间 API 的元数据差异见下文。
+框选的范围、边界和单元格值直接由 TanStack Table 的 `cellSelectionFeature` 提供。展开列、序号列和拖拽句柄等内部列不参与框选和复制文本序列化；Checkbox 选择列允许框选但不进入复制/统计文本。
 
-默认情况下，框选和复制不会改变已勾选的行。需要联动时，配置 `:cell-range-selection="{ toggleRowSelection: true }"`：每次框选完成，范围内可选行的 checkbox 状态会取反。radio 不参与联动。同时传入两个框选属性时，以 `rangeSelection` 为准，显式传 `false` 可关闭框选。
+当同时启用 Checkbox 行选择与单元格框选时，可通过 `cellRangeSelection.toggleRowSelection` 控制框选与行勾选的联动方式：
+
+- `'selectionColumn'`（默认）：框选范围覆盖选择列时，松开鼠标按行翻转选中状态（未选中 → 选中，已选中 → 取消选中，禁用行自动跳过）；仅框选业务列时与行勾选互不干扰。
+- `true`：框选任意列的多格范围时均翻转覆盖行的选中状态。
+- `false`：完全关闭联动，框选任何列均不改变行勾选状态。
+
+右键点击已有选区内的单元格会保留当前选区（便于弹出批量右键菜单）；右键点击选区外单元格则将该单元格设为 1×1 选区。拖拽框选过程中 `cellRangeChange` 实时触发，松开鼠标后 `cellRangeSelect` 触发一次。此外，`rowDrag.trigger = 'row'` 整行拖拽与 `cellRangeSelection` 互斥，同时配置时整行拖拽优先并禁用单元格框选。
 
 实例方法 `getCellRange()` 返回活动范围快照，`getCellRanges()` 返回全部区间，`clearCellRange()` 清空当前范围：
 
@@ -63,7 +70,7 @@ const cellRangeSelection = {
 
 ## 原生交互事件
 
-组件已公开行和单元格的点击、双击、右键、悬浮进入/离开事件；开启 `keyboardNavigation` 后还会触发 `cellKeydown`。完整载荷参阅[行与单元格事件](./events)。不要绕过公开事件绑定内部 DOM class，因为虚拟滚动和内部结构调整会使这种做法不稳定。
+组件已公开行和单元格的点击、双击、右键、悬浮进入/离开事件；开启 `keyboardNavigation` 后还会触发 `cellKeyDown`。完整载荷参阅[行与单元格事件](./events)。不要绕过公开事件绑定内部 DOM class，因为虚拟滚动和内部结构调整会使这种做法不稳定。
 
 <demo vue="../../demos/s-table/events.vue" />
 
@@ -80,3 +87,28 @@ instance.clearCellRange();
 ```
 
 <demo vue="../../demos/s-table/keyboard-range.vue" />
+
+## 框选弹出层（`#cellRangePopover`）
+
+如果希望在**框选完成后自动弹出一个轻量浮层**（例如实时展示合计、平均值、最值或快捷操作按钮），可以直接使用 `#cellRangePopover` 插槽。
+
+插槽作用域 `STableCellRangePopoverSlotContext<TData>` 提供完整的框选上下文：
+
+- **位置坐标**：`range`、`ranges`（多区间）、`startRow`、`endRow`、`startCol`、`endCol`
+- **框选数据与列**：`rows`（覆盖的行记录）、`columns` / `columnIds`（覆盖的业务列，已排除内部功能列）、`values`（二维值矩阵）、`cells`（扁平业务单元格明细 `{ record, rowKey, rowIndex, column, columnId, columnIndex, value }`，多区间重叠已去重且合并未持久化编辑补丁）
+- **快捷操作与交互细节**：提供 `copy(options?)`、`clearRange()`、`close()`；拖拽过程中自动隐藏以免遮挡视野，松手后自动锚定到框选区域旁并随表格滚动更新（滚出视口自动隐藏），不抢占键盘焦点；可通过 `cellRangeSelection.popover` 配置 `placement`（默认 `'bottom-end'`）、`offset`（默认 `8`）和 `minCells`（默认 `2`）；与 `#contextMenu` 互斥（打开右键菜单时自动隐藏弹出层，避免叠层）。
+
+```vue
+<STable
+  :columns="columns"
+  :data-source="data"
+  :cell-range-selection="{ popover: { placement: 'bottom-end', minCells: 2 } }"
+>
+  <template #cellRangePopover="{ cells, close }">
+    <span>已选 {{ cells.length }} 格</span>
+    <button type="button" @click="close()">关闭</button>
+  </template>
+</STable>
+```
+
+<demo vue="../../demos/s-table/cell-range-popover.vue" />

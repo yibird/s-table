@@ -14,15 +14,15 @@
 
 ## 事件清单
 
-| 模板事件                              | 载荷                                    | 说明                                   |
-| ------------------------------------- | --------------------------------------- | -------------------------------------- |
-| `row-click` / `row-double-click`      | `STableRowEvent<TData, MouseEvent>`     | 行点击、双击                           |
-| `row-context-menu`                    | `STableRowEvent<TData, MouseEvent>`     | 行右键                                 |
-| `row-mouseenter` / `row-mouseleave`   | `STableRowEvent<TData, MouseEvent>`     | 行悬浮边界                             |
-| `cell-click` / `cell-double-click`    | `STableCellEvent<TData, MouseEvent>`    | 单元格点击、双击                       |
-| `cell-context-menu`                   | `STableCellEvent<TData, MouseEvent>`    | 单元格右键                             |
-| `cell-mouseenter` / `cell-mouseleave` | `STableCellEvent<TData, MouseEvent>`    | 单元格悬浮边界                         |
-| `cell-keydown`                        | `STableCellEvent<TData, KeyboardEvent>` | 开启 `keyboardNavigation` 后的键盘事件 |
+| 模板事件                                | 载荷                                    | 说明                                   |
+| --------------------------------------- | --------------------------------------- | -------------------------------------- |
+| `row-click` / `row-double-click`        | `STableRowEvent<TData, MouseEvent>`     | 行点击、双击                           |
+| `row-context-menu`                      | `STableRowEvent<TData, MouseEvent>`     | 行右键                                 |
+| `row-mouse-enter` / `row-mouse-leave`   | `STableRowEvent<TData, MouseEvent>`     | 行悬浮边界                             |
+| `cell-click` / `cell-double-click`      | `STableCellEvent<TData, MouseEvent>`    | 单元格点击、双击                       |
+| `cell-context-menu`                     | `STableCellEvent<TData, MouseEvent>`    | 单元格右键                             |
+| `cell-mouse-enter` / `cell-mouse-leave` | `STableCellEvent<TData, MouseEvent>`    | 单元格悬浮边界                         |
+| `cell-key-down`                         | `STableCellEvent<TData, KeyboardEvent>` | 开启 `keyboardNavigation` 后的键盘事件 |
 
 `STableRowEvent` 包含 `record`、`rowKey`、`rowIndex`、`event`；`STableCellEvent` 额外包含 `columnId`、`columnIndex` 和 `value`。
 

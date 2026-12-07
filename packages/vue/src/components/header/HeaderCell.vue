@@ -24,9 +24,10 @@
     v-bind="customAttrs?.attrs"
     :colspan="colSpan"
     :rowspan="rowSpan"
+    :role="virtualY ? 'columnheader' : undefined"
     :aria-sort="ariaSort"
     :title="headerTitle"
-    :style="[fixedStyle, alignStyle, styles?.headerCell, customAttrs?.style]"
+    :style="[gridSpanStyle, fixedStyle, alignStyle, styles?.headerCell, customAttrs?.style]"
     :draggable="rawCol?.draggable === true ? 'true' : undefined"
     @dragstart="onDragStart"
     @dragover.prevent="onDragOver"
@@ -152,6 +153,8 @@ const props = withDefaults(
     userColumnIndex?: number;
     /** 是否为可见叶子列中的最后一列（横向虚拟滚动时 :last-child 不可靠）。 */
     isLastColumn?: boolean;
+    /** 纵向虚拟化激活标记：用于在 CSS Grid 模式下保留无障碍语义。 */
+    virtualY?: boolean;
   }>(),
   {
     colSpan: 1,
@@ -159,6 +162,7 @@ const props = withDefaults(
     showResizer: false,
     userColumnIndex: -1,
     isLastColumn: false,
+    virtualY: false,
   }
 );
 defineSlots<Pick<STableSlots<TData>, 'filterPanel'>>();
@@ -189,6 +193,13 @@ const emit = defineEmits<{
 // TanStack Column 直接持有归一化 columnDef；其对象由列模型缓存，表头无需再查一遍组件级 Map。
 const rawCol = computed(() => props.header.column.columnDef as STableColumn<TData>);
 const alignStyle = computed(() => resolveColumnAlignStyle(rawCol.value));
+const gridSpanStyle = computed<CSSProperties | undefined>(() => {
+  if (props.colSpan <= 1 && props.rowSpan <= 1) return undefined;
+  return {
+    ...(props.colSpan > 1 ? { '--s-col-span': String(props.colSpan) } : {}),
+    ...(props.rowSpan > 1 ? { '--s-row-span': String(props.rowSpan) } : {}),
+  } as CSSProperties;
+});
 
 const customAttrs = computed(() => splitTableAttrs(getCustomHeaderCell?.(rawCol.value)));
 

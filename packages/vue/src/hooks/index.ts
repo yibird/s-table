@@ -5,6 +5,6 @@ export * from './drag';
 export * from './interaction';
 export * from './view';
 export * from './useSTable';
-export * from '../interaction/useFlipAnimation';
+export * from '../utils/useFlipAnimation';
 export * from '../locales/useLocales';
 export * from '../theme/useThemeVariables';

@@ -8,7 +8,7 @@ export {
   downloadBlob,
   getSTableExcelAdapter,
   registerSTableExcelAdapter,
-} from '@zchengfeng/s-table-core';
+} from '@zchengfeng/s-table-core/export';
 export type {
   STableCsvOptions,
   STableCsvRowSource,
@@ -18,4 +18,4 @@ export type {
   STableExportColumn,
   STableExportOptions,
   STableExportSource,
-} from '@zchengfeng/s-table-core';
+} from '@zchengfeng/s-table-core/export';

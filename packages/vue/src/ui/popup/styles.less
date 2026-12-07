@@ -1,0 +1,9 @@
+@import '../../styles/mixins.less';
+
+// 通用弹窗层（Teleport 到挂载容器，全局作用域）
+.s-popup-content {
+  .s-popover-surface();
+  z-index: var(--s-z-index-dropdown);
+  box-sizing: border-box;
+  color: var(--s-color-text);
+}

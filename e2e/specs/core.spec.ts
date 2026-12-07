@@ -81,6 +81,18 @@ test.describe('核心数据管道', () => {
       .poll(() => publicRowKeys(pipeline))
       .toEqual(['12', '11', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1']);
 
+    // 悬停到已激活的排序触发器时，激活箭头应继续保持主色高亮，仅未激活箭头切换为悬停深灰。
+    const sorter = scoreHeader.locator('.s-table-column-sorter');
+    await sorter.hover();
+    await expect(sorter.locator('.s-table-column-sorter-up')).toHaveCSS(
+      'color',
+      'rgb(22, 119, 255)'
+    );
+    await expect(sorter.locator('.s-table-column-sorter-down')).toHaveCSS(
+      'color',
+      'rgb(89, 89, 89)'
+    );
+
     await scoreTitle.press('Enter');
     await expect(scoreHeader).toHaveAttribute('aria-sort', 'descending');
     await expect(renderedRows(pipeline).first()).toHaveAttribute('data-row-key', '1');
@@ -456,4 +468,119 @@ test('窄视口下表格保留内部滚动且页面不产生横向溢出', async
   expect(metrics.scrollWidth).toBeGreaterThanOrEqual(metrics.clientWidth);
   expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.viewportWidth);
   await expect(state.locator('th[data-column-id="id"]')).toBeVisible();
+});
+
+test('空状态垂直居中且无底部边框线（普通表、虚拟表、汇总表）', async ({ page }) => {
+  for (const testId of ['empty-fixed-table', 'empty-virtual-table', 'empty-summary-table']) {
+    const scope = page.getByTestId(testId);
+    const metrics = await scope.locator('.s-table-container').evaluate((container) => {
+      const thead = container.querySelector('thead')!;
+      const tfoot = container.querySelector('tfoot');
+      const cell = container.querySelector<HTMLElement>('.s-table-empty-cell')!;
+      const empty = container.querySelector<HTMLElement>('.s-table-empty')!;
+      const containerRect = container.getBoundingClientRect();
+      const theadRect = thead.getBoundingClientRect();
+      const tfootRect = tfoot?.getBoundingClientRect() ?? null;
+      const emptyRect = empty.getBoundingClientRect();
+      const cellStyle = getComputedStyle(cell);
+      const bodyTop = theadRect.bottom;
+      const bodyBottom = tfootRect ? tfootRect.top : containerRect.top + container.clientHeight;
+      return {
+        borderBottomWidth: cellStyle.borderBottomWidth,
+        theadHeight: theadRect.height,
+        tfootHeight: tfootRect?.height ?? 0,
+        emptyCenterY: emptyRect.top + emptyRect.height / 2,
+        expectedCenterY: (bodyTop + bodyBottom) / 2,
+        scrollHeight: container.scrollHeight,
+        clientHeight: container.clientHeight,
+      };
+    });
+
+    expect(metrics.borderBottomWidth).toBe('0px');
+    expect(metrics.theadHeight).toBeLessThan(60);
+    if (testId === 'empty-summary-table') {
+      expect(metrics.tfootHeight).toBeGreaterThan(20);
+      expect(metrics.tfootHeight).toBeLessThan(60);
+    }
+    expect(Math.abs(metrics.emptyCenterY - metrics.expectedCenterY)).toBeLessThanOrEqual(2);
+    expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
+  }
+});
+
+test('局部主题色覆盖时 checkbox、radio 与分页器交互态全部跟随主色', async ({ page }) => {
+  const scope = page.getByTestId('scoped-theme-scope');
+  const checkboxTable = page.getByTestId('scoped-theme-checkbox-table');
+  const radioTable = page.getByTestId('scoped-theme-radio-table');
+
+  const resolveColor = async (expr: string) =>
+    scope.evaluate((el, value) => {
+      const probe = document.createElement('span');
+      probe.style.color = value;
+      el.appendChild(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }, expr);
+
+  const expectedHover = await resolveColor('color-mix(in srgb, #0f766e 82%, white)');
+  const expectedDarkText = await resolveColor('color-mix(in srgb, #0f766e 72%, white)');
+
+  const checkedBox = checkboxTable.locator('.s-checkbox-wrapper-checked').first();
+  const uncheckedBox = checkboxTable
+    .locator('tbody .s-checkbox-wrapper:not(.s-checkbox-wrapper-checked)')
+    .first();
+  await expect(checkedBox.locator('.s-checkbox-inner')).toHaveCSS(
+    'background-color',
+    'rgb(15, 118, 110)'
+  );
+  await checkedBox.hover();
+  await expect(checkedBox.locator('.s-checkbox-inner')).toHaveCSS(
+    'background-color',
+    expectedHover
+  );
+  await expect(checkedBox.locator('.s-checkbox-inner')).toHaveCSS('border-color', expectedHover);
+  await uncheckedBox.hover();
+  await expect(uncheckedBox.locator('.s-checkbox-inner')).toHaveCSS(
+    'border-color',
+    'rgb(15, 118, 110)'
+  );
+
+  const checkedRadio = radioTable.locator('.s-radio-wrapper-checked').first();
+  const uncheckedRadio = radioTable
+    .locator('tbody .s-radio-wrapper:not(.s-radio-wrapper-checked)')
+    .first();
+  await expect(checkedRadio.locator('.s-radio-inner')).toHaveCSS(
+    'border-color',
+    'rgb(15, 118, 110)'
+  );
+  await checkedRadio.hover();
+  await expect(checkedRadio.locator('.s-radio-inner')).toHaveCSS('border-color', expectedHover);
+  await uncheckedRadio.hover();
+  await expect(uncheckedRadio.locator('.s-radio-inner')).toHaveCSS(
+    'border-color',
+    'rgb(15, 118, 110)'
+  );
+
+  const activePage = checkboxTable.locator('.s-pagination-item-active');
+  await expect(activePage).toHaveCSS('color', 'rgb(15, 118, 110)');
+  await expect(activePage).toHaveCSS('border-color', 'rgb(15, 118, 110)');
+  const secondPage = checkboxTable.locator('.s-pagination-item', { hasText: '2' });
+  await secondPage.hover();
+  await expect(secondPage).toHaveCSS('color', 'rgb(15, 118, 110)');
+  await expect(secondPage).toHaveCSS('border-color', 'rgb(15, 118, 110)');
+
+  // 显式覆写派生变量时，用户指定值应高于自动派生色。
+  await scope.evaluate((el) => {
+    (el as HTMLElement).style.setProperty('--s-primary-color-hover', 'rgb(255, 0, 128)');
+  });
+  await checkedBox.hover();
+  await expect(checkedBox.locator('.s-checkbox-inner')).toHaveCSS(
+    'background-color',
+    'rgb(255, 0, 128)'
+  );
+
+  // 暗色模式下局部主色仍同色相提亮，不回退到默认蓝色。
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await expect(activePage).toHaveCSS('color', expectedDarkText);
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
 });

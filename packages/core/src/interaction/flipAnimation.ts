@@ -94,17 +94,14 @@ export const createFlipAnimation = ({
       for (const { element, delta } of moved) {
         animations.push(
           element.animate(
-            [
-              { transform: `${transform}(${delta}px)` },
-              { transform: `${transform}(0px)` },
-            ],
+            [{ transform: `${transform}(${delta}px)` }, { transform: `${transform}(0px)` }],
             { duration, easing, fill: 'none' }
           )
         );
       }
       timer = setTimeout(doCleanup, duration + 50);
       cleanup = doCleanup;
-      void Promise.allSettled(animations.map((animation) => animation.finished)).then(doCleanup);
+      Promise.allSettled(animations.map((animation) => animation.finished)).then(doCleanup);
       return;
     }
 

@@ -2,7 +2,7 @@ import { computed, type Ref } from 'vue';
 import type { RowData } from '@tanstack/vue-table';
 import type { TableHeaderContext } from '../../context/table';
 import type { STableColumn } from '../../types';
-import { useFlipDropAnimation } from '../../interaction/useFlipAnimation';
+import { useFlipDropAnimation } from '../../utils/useFlipAnimation';
 import { isColumnDragExcludedTarget } from '../../utils/dom';
 import type { ResolvedDragAnimation } from '../../utils/dragAnimation';
 import { useMouseColumnDragBridge } from './useMouseColumnDragBridge';

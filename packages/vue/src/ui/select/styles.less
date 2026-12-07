@@ -9,20 +9,20 @@
 
   // ── 尺寸 ──
   &-small .s-select-selector {
-    min-height: 24px;
+    min-height: var(--s-control-height-sm);
     padding: 0 26px 0 7px;
     font-size: 12px;
     border-radius: var(--s-radius-sm);
   }
 
   &-middle .s-select-selector {
-    min-height: 32px;
+    min-height: var(--s-control-height-md);
     padding: 0 30px 0 11px;
     font-size: 14px;
   }
 
   &-large .s-select-selector {
-    min-height: 40px;
+    min-height: var(--s-control-height-lg);
     padding: 0 34px 0 15px;
     font-size: 16px;
     border-radius: var(--s-radius-lg);
@@ -34,7 +34,9 @@
     display: flex;
     align-items: center;
     flex: 1;
-    min-height: 32px;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: var(--s-control-height-md);
     padding: 0 30px 0 11px;
     border: 1px solid var(--s-color-border-control);
     border-radius: var(--s-radius-md);
@@ -45,7 +47,7 @@
       box-shadow var(--s-duration-fast) var(--s-ease-out);
 
     &:hover {
-      border-color: var(--s-primary-color);
+      border-color: var(--_s-primary-text);
     }
 
     // 键盘焦点指示（WCAG 2.4.7）
@@ -54,9 +56,9 @@
     }
 
     .s-select-open & {
-      border-color: var(--s-primary-color);
+      border-color: var(--_s-primary-text);
       box-shadow: 0 0 0 var(--s-focus-ring-width)
-        color-mix(in srgb, var(--s-primary-color) 12%, transparent);
+        color-mix(in srgb, var(--_s-primary-text) 14%, transparent);
     }
 
     .s-select-disabled & {
@@ -68,10 +70,10 @@
 
   .s-select-arrow {
     position: absolute;
-    right: 11px;
+    inset-inline-end: 11px;
     top: 50%;
     transform: translateY(-50%);
-    color: var(--s-color-text-quaternary);
+    color: var(--_s-text-quaternary);
     font-size: 12px;
     pointer-events: none;
     transition: transform var(--s-duration-fast) var(--s-ease-out);
@@ -83,17 +85,17 @@
 
   .s-select-clear {
     position: absolute;
-    right: 11px;
+    inset-inline-end: 11px;
     top: 50%;
     transform: translateY(-50%);
-    color: var(--s-color-text-quaternary);
+    color: var(--s-color-text-icon);
     font-size: 12px;
     cursor: pointer;
     z-index: 1;
     background-color: var(--s-color-bg-cell);
 
     &:hover {
-      color: var(--s-color-text-tertiary);
+      color: var(--s-color-text-secondary);
     }
   }
 
@@ -106,7 +108,7 @@
   }
 
   .s-select-placeholder {
-    color: var(--s-color-text-quaternary);
+    color: var(--_s-text-quaternary);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -154,7 +156,7 @@
   .s-popover-surface();
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   padding: 4px;
   box-sizing: border-box;
   overflow-y: auto;
@@ -183,17 +185,17 @@
 
     &-selected {
       font-weight: 600;
-      background-color: color-mix(in srgb, var(--s-primary-color) 8%, transparent);
-      color: var(--s-primary-color);
+      background-color: color-mix(in srgb, var(--_s-primary-text) 10%, transparent);
+      color: var(--_s-primary-text);
 
       &:hover {
-        background-color: color-mix(in srgb, var(--s-primary-color) 14%, transparent);
+        background-color: color-mix(in srgb, var(--_s-primary-text) 16%, transparent);
       }
     }
 
     &-disabled {
       cursor: not-allowed;
-      color: var(--s-color-text-quaternary);
+      color: var(--_s-text-quaternary);
 
       &:hover {
         background-color: transparent;
@@ -202,15 +204,15 @@
   }
 
   .s-select-item-option-check {
-    color: var(--s-primary-color);
+    color: var(--_s-primary-text);
     font-size: 12px;
-    margin-left: 8px;
+    margin-inline-start: 8px;
   }
 
   .s-select-empty {
     padding: 16px;
     text-align: center;
-    color: var(--s-color-text-quaternary);
+    color: var(--_s-text-quaternary);
     font-size: 14px;
   }
 }

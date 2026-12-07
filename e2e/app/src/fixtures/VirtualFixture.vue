@@ -55,7 +55,6 @@ const virtualConfig: STableVirtualProps = {
   x: false,
   rowHeight: 36,
   overscan: 6,
-  scrollToBottomOffset: 0,
 };
 
 const wideColumns: STableColumn<VirtualRow>[] = [
@@ -85,8 +84,7 @@ const wideVirtualConfig: STableVirtualProps = {
   y: true,
   x: true,
   rowHeight: 36,
-  overscan: 6,
-  columnOverscan: 2,
+  overscan: { y: 6, x: 2 },
 };
 
 const scrollToTarget = () => {
@@ -95,7 +93,7 @@ const scrollToTarget = () => {
 };
 
 const selectTarget = () => {
-  tableRef.value?.toggleRowSelection(fullRows[14_999]!, true);
+  tableRef.value?.toggleRowSelection(15_000, true);
   apiStatus.value = 'select:15000';
 };
 
@@ -158,6 +156,7 @@ const handleWideCellClick = (payload: STableCellEvent<VirtualRow>) => {
       :columns="columns"
       :data-source="rows"
       :virtual="virtualConfig"
+      :scroll-to-bottom-offset="0"
       :seq="true"
       :row-selection="rowSelection"
       :expandable="expandable"
@@ -210,6 +209,7 @@ const handleWideCellClick = (payload: STableCellEvent<VirtualRow>) => {
       :data-source="pagedRows"
       :pagination="virtualPagination"
       :virtual="virtualConfig"
+      :scroll-to-bottom-offset="0"
     />
   </section>
 </template>

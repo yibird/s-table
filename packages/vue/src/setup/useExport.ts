@@ -1,26 +1,26 @@
 import type { RowData } from '@tanstack/vue-table';
+import { getPath } from '@zchengfeng/s-table-core';
 import {
   buildCsvChunksAsync,
   buildCsvContent,
   buildExcelSheet,
   downloadBlob,
-  getPath,
   getSTableExcelAdapter,
   type STableCsvOptions,
   type STableExcelOptions,
   type STableExportColumn,
   type STableExportOptions,
   type STableExportSource,
-} from '@zchengfeng/s-table-core';
-import { isInternalColumn } from '../utils';
+} from '@zchengfeng/s-table-core/export';
+import { encodeRowKey, isInternalColumn } from '../utils';
+import type { STableModel } from '../hooks';
 import type { STableSetupContext } from './types';
 import type { useDataState } from './useDataState';
-import type { useTableModel } from './useTableModel';
 
 type UseExportOptions<TData extends RowData> = {
   context: STableSetupContext<TData>;
   dataState: ReturnType<typeof useDataState<TData>>;
-  tableModel: ReturnType<typeof useTableModel<TData>>;
+  tableModel: STableModel<TData>;
 };
 
 type ExportColumnAccessor<TData> = {
@@ -39,21 +39,37 @@ export const useExport = <TData extends RowData>({
 }: UseExportOptions<TData>) => {
   const { table } = tableModel;
 
-  /** 解析导出数据源；`all` 为过滤排序后、分页前的行。 */
+  /** 解析导出数据源；`all` 为过滤排序后、分页前的行（自动融合 O(1) 脏补丁）。 */
   const getExportRows = (source: STableExportSource | readonly TData[] = 'all'): TData[] => {
+    const { patchStore } = dataState;
+    const hasPatches = patchStore.hasAnyPatches.value;
     if (Array.isArray(source)) return [...source];
-    if (source === 'selected') return [...dataState.selectedRows.value];
-    if (context.props.manualPagination) return [...context.dataSource.value];
+    if (source === 'selected') {
+      if (!hasPatches) return [...dataState.selectedRows.value];
+      const rowsById = table.getCoreRowModel().rowsById;
+      return dataState.selectedRowKeys.value
+        .map((key) => {
+          const row = rowsById[encodeRowKey(key)];
+          return row ? patchStore.resolveRecord(row.id, row.original) : undefined;
+        })
+        .filter((record): record is TData => record !== undefined);
+    }
+    if (context.props.manualPagination) {
+      if (!hasPatches) return [...context.dataSource.value];
+      return table
+        .getCoreRowModel()
+        .rows.map((row) => patchStore.resolveRecord(row.id, row.original));
+    }
     if (source === 'currentPage') {
       return table
         .getPaginatedRowModel()
         .flatRows.filter((row) => !row.getIsGrouped?.())
-        .map((row) => row.original);
+        .map((row) => (hasPatches ? patchStore.resolveRecord(row.id, row.original) : row.original));
     }
     return table
       .getPrePaginatedRowModel()
       .flatRows.filter((row) => !row.getIsGrouped?.())
-      .map((row) => row.original);
+      .map((row) => (hasPatches ? patchStore.resolveRecord(row.id, row.original) : row.original));
   };
 
   const createDefaultColumn = (column: {
@@ -61,12 +77,7 @@ export const useExport = <TData extends RowData>({
     columnDef: Record<string, unknown>;
   }): ExportColumnAccessor<TData> => {
     const def = column.columnDef;
-    const accessorKey =
-      typeof def.accessorKey === 'string'
-        ? def.accessorKey
-        : typeof def.dataIndex === 'string'
-          ? def.dataIndex
-          : undefined;
+    const accessorKey = typeof def.accessorKey === 'string' ? def.accessorKey : undefined;
     const accessorFn =
       typeof def.accessorFn === 'function'
         ? (def.accessorFn as (record: TData, index: number) => unknown)

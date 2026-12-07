@@ -1,91 +1,99 @@
 ﻿# 常见问题
 
-## 1. 修改 dataSource 后为什么没有刷新？
+按业务主题归类的高频问题与排查指南，可通过右侧目录快速定位。
 
-确认更新方式与响应式容器一致。普通 `ref` 可跟踪数组修改；`shallowRef` 需要替换 `.value` 引用，例如 `dataSource.value = [...dataSource.value, row]`。
+## 数据与响应式
 
-## 2. 为什么 accessorKey 没有生效？
+### 修改 `dataSource` 后为什么没有刷新？
 
-字段必须存在于行数据中。嵌套路径可使用 `profile.name`；如果字段需要计算，改用带必填 `id` 的 `accessorFn`。
+确认更新方式与响应式容器一致。普通 `ref` 可跟踪数组修改；`shallowRef` 需要替换 `.value` 引用，例如 `dataSource.value = [...dataSource.value, row]`。如需原地修改嵌套字段，可按需开启 `performance.deepWatchDataSource`。
 
-## 3. 为什么 accessorFn 提示缺少 id？
+### 为什么 `accessorKey` 没有生效？
 
-函数无法像字段路径一样推导稳定列 ID，因此 `id` 是必填项。这也是排序、过滤、固定和拖拽识别该列的依据。
+字段必须存在于行数据中。嵌套路径支持点语法（如 `profile.name`）；动态计算值请改用带必填 `id` 的 `accessorFn`。
 
-## 4. 如何让 columns 获得正确泛型？
+### 为什么 `accessorFn` 提示缺少 `id`？
 
-声明 `const columns: STableColumn<User>[]`，或使用 `createSTableColumnHelper<User>()`。不要使用无泛型的 `STableColumn[]`。
+函数无法像字段路径那样推导出稳定列标识，因此 `id` 为必填项，它同时作为排序、过滤、固定列和拖拽排序的唯一键。
 
-## 5. 为什么选择状态在排序后错位？
+### 如何让 `columns` 获得完整 TypeScript 泛型推导？
 
-通常是使用了默认数组索引作为行键。设置稳定且唯一的 `row-key="id"`，不要使用会随排序变化的索引。
+显式声明 `const columns: STableColumn<User>[]`，或使用 `createSTableColumnHelper<User>()`，避免使用无泛型的 `STableColumn[]`。
 
-## 6. 为什么 v-model:selectedRowKeys 更新后又恢复？
+## 列定义与布局样式
 
-受控状态必须由父组件接收并保留更新值。检查是否又从旧的接口状态覆盖了 `selectedRowKeys`。
+### 为什么固定列没有生效？
 
-## 7. 如何跨服务端分页保留选择？
+固定列应配置明确 `width`，且全部列总宽度超过容器宽度产生横向滚动时才会呈现固定与滚动阴影效果。同时确认祖先节点没有 `overflow: hidden` 等破坏 `position: sticky` 的样式。
 
-设置 `rowSelection.preserveSelectedRowKeys: true` 并在父组件保存键集合。当前页不存在的行只能保留键，`getSelectedRows()` 无法返回未加载的完整记录。
+### 为什么固定表头没有吸顶滚动？
 
-## 8. 为什么 Footer 插槽没有显示？
+`fixedHeader` 默认开启，但滚动容器需要有限高度才能产生内部纵向滚动。请给 `<STable>` 设置明确高度（如 `style="height: 400px"`）。
 
-Footer 容器在提供 `#footer` 插槽或 `footer` 属性时自动渲染，不需要额外开关。请确认插槽名是 `footer`（`#summary` 用于汇总栏，二者互不影响）。
+### `Summary` 和 `Footer` 有什么区别？为什么 `#footer` 没显示？
 
-## 9. Summary 和 Footer 有什么区别？
+- **`Summary`（`#summary` 或列 `footer`）**：渲染为与列严格对齐的 `<tfoot>`，适合合计行，可通过 `summaryFixed` 吸底固定。
+- **`Footer`（`#footer` 或 `footer` prop）**：渲染在表格下方的通用内容区，适合备注、说明或状态栏；提供对应插槽或 prop 后自动渲染，无需额外开关。
 
-Summary 渲染为与列对齐的 `<tfoot>`，适合合计；Footer 是表格下方的通用内容区，适合说明、操作和状态栏。
+### 如何自定义某一行的 class/style，或覆盖主题颜色？
 
-## 10. 为什么固定列没有效果？
+- **逐行样式**：使用 `rowClassName(record, rowIndex)` 与 `rowStyle(record, rowIndex)`。
+- **结构区域**：使用 `classes` / `styles` 的 8 个语义化槽位。
+- **颜色与暗黑主题**：在 `.s-table` 实例或祖先节点覆盖 `--s-*` CSS Variables，详见 [样式与主题](./css)。
 
-固定列应配置明确 `width`，并确保列总宽度超过容器以产生横向滚动。检查祖先元素是否用自定义样式破坏了 sticky 定位。
+## 排序、过滤与分页
 
-## 11. 为什么固定表头没有滚动效果？
+### 如何对接服务端排序、过滤和分页？
 
-`fixedHeader` 默认开启，但容器需要有限高度才能产生内部纵向滚动。通过 `style="height: 400px"` 或外部 class 设置高度。
+同时启用 `manualSorting`、`manualFiltering`、`manualPagination`，监听 `sortChange`、`filterChange` 和 `pagination.onChange`，请求新数据后替换 `dataSource`。组件不会自动发请求。
 
-## 12. virtual 能和分页一起使用吗？
+### 为什么翻页请求执行了两次？
 
-可以。客户端分页时虚拟器只渲染当前页的可视行；服务端分页时同时启用 `manualPagination`，虚拟器会渲染后端返回的当前页数据。需要浏览同一连续数据集时显式设置 `pagination="false"`。
+通常是同时在 `pagination.onChange` 和 `@page-change` 中都触发了接口请求。推荐以 `pagination.onChange` 作为唯一请求入口，`@page-change` 仅用于观察、日志或埋点。
 
-## 13. 大数据如何优化？
+### 如何命令式清空或重置排序、过滤与搜索？
 
-优先减少传入浏览器的数据量；必须连续滚动时启用虚拟滚动，等高行设置 `rowHeight`，大数组使用 `shallowRef`，并保持 columns/data 引用稳定。
+通过 `STableInstance<TData>` ref 调用：
 
-## 14. 为什么设置 rowHeight 后内容重叠？
+- **清空**：`clearSort(columnId?)`、`clearFilter(columnId?)`、`clearSearch(columnId?)`（省略 `columnId` 清空全部）。
+- **恢复默认值**：`resetSort()`、`resetFilter()`、`resetSearch()`（恢复 `defaultSorting` / `defaultSortOrder` / `defaultFilteredValues`）。
 
-固定行高要求所有主行等高。内容换行或动态高度时移除 `rowHeight`，改用 `estimateSize` 让组件测量实际高度。
+## 选择、展开、树形与分组
 
-## 15. scrollToBottom 为什么触发多次？
+### 为什么选择状态在排序或过滤后错位？
 
-只要滚动位置持续满足阈值，后续更新仍可能再次触发。请求函数中使用 `loading` 和 `hasMore` 防重入。
+通常是使用了默认的数组索引作为行键。务必传入稳定唯一的 `row-key="id"`。
 
-## 16. 如何进行服务端排序和过滤？
+### 为什么 `v-model:selectedRowKeys` 更新后又被还原？
 
-启用 `manualSorting` / `manualFiltering`，监听 `sortChange` / `filterChange`，请求新数据后替换 `dataSource`。组件不会自动调用接口。
+受控状态需要由父组件接收并持久保存；请检查是否在接口回调中用旧数据覆盖了 `selectedRowKeys`。
 
-## 17. 为什么翻页请求执行了两次？
+### 如何跨服务端分页保留选中状态？
 
-通常是 `pagination.onChange` 和 `@page-change` 都调用了请求。选择其中一个作为唯一请求入口。
+设置 `rowSelection.preserveSelectedRowKeys: true` 并在父组件维护键集合；当前页未加载的行只保留键，`getSelectedRows()` 仅返回当前可解析的记录。超大数据跨页全选请切换至 `rowSelection.strategy = 'intent'`。
 
-## 18. 如何清空排序、过滤和搜索？
+### 树形数据（`tree`）和行分组（`groupBy`）可以同时用吗？
 
-使用带 `STableInstance<TData>` 类型的组件 ref，依次调用 `clearSort()`、`clearFilter()`、`clearSearch()` 清空全部；传入 `columnId` 可只清理指定列（如 `clearSort('age')`）。需要恢复默认值而不是清空时，使用 `resetSort()`、`resetFilter()`、`resetSearch()`。
+两者互斥：同时传入时以 `tree` 优先，`groupBy` 会被忽略。参与分组的列必须声明 `groupable: true`；分组行使用独立展开空间，需调用 `expandAllGroups` / `collapseAllGroups` / `toggleGroup` 而非 `expandedRowKeys`。
 
-## 19. 如何自定义某一行的 class 或 style？
+## 虚拟滚动、编辑与交互
 
-使用 `rowClassName(record, rowIndex)` 和 `rowStyle(record, rowIndex)`。固定结构位置仍使用 `classes` / `styles`；不要依赖内部行 DOM class。
+### `virtual` 能和分页一起使用吗？
 
-## 20. 如何监听普通行点击？
+可以。开启分页时虚拟器只渲染当前页的可视窗口；需要连续浏览完整数据集时显式传入 `:pagination="false"`。
 
-监听 `rowClick`、`rowDoubleClick`、`rowContextMenu`、`rowMouseenter` 或 `rowMouseleave`。事件载荷包含 `record`、`rowKey`、`rowIndex` 和原生 `event`。
+### 为什么设置了固定 `rowHeight` 后行内容重叠？
 
-## 21. 是否支持树形数据和数据分组？
+固定行高快路径要求所有主行等高。若存在自动换行（`autoHeight`）或高度不均的行，请移除 `rowHeight`，改用 `estimateSize` 开启按需动态测量。
 
-树形层级用 `tree`，并与详情展开共用 `expandedRowKeys`。按列聚合用 `groupBy`（或 `v-model:groupBy`），且参与分组的列必须设置 `column.groupable: true`。嵌套 `columns` 只表示分组表头，不是行分组。
+### 为什么 `scrollToBottom` 会触发多次？
 
-`tree` 与 `groupBy` 互斥：同时传入时树形优先，分组被忽略。分组展开使用独立 id 空间，不能用 `expandedRowKeys` / `expandAll` 控制；应使用 `expandAllGroups`、`collapseAllGroups`、`toggleGroup` 或 `#groupRow` 插槽里的 `toggle()`。
+只要滚动位置仍停留在 `scrollToBottomOffset` 阈值内，数据或布局变化可能再次触发。请在请求层通过 `loading` 和 `hasMore` 做好防重入控制。
 
-## 22. 如何覆盖主题样式？
+### 十万行大表如何兼顾流畅滚动与快速编辑？
 
-优先在 `.s-table` 实例 class 上覆盖 `--s-*` CSS Variables。结构位置使用 `styles` / `classes`，不建议绑定内部 `.s-table-*` class。
+采用组合配置：`virtual: { y: true, rowHeight: 44 }` + `shallowRef` 托管 `dataSource` + `editConfig: { updateMode: 'patch' }`（O(1) 脏补丁存储，避免每次改格复制整表数组），提交后端后调用 `clearDirtyChanges()`。
+
+### 如何监听普通行点击与双击？
+
+直接监听 `@row-click`、`@row-double-click`、`@row-context-menu`、`@row-mouse-enter` / `@row-mouse-leave`；事件载荷统一包含 `{ record, rowKey, rowIndex, event }`。

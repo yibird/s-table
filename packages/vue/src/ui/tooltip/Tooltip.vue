@@ -68,12 +68,14 @@ const floatingStyles = computed(() => ({
 .s-table-tooltip {
   z-index: var(--s-z-index-dropdown, 30);
   max-width: 320px;
-  padding: 4px 8px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--s-color-text-tooltip, #fff) 10%, transparent);
   border-radius: var(--s-radius-md, 6px);
-  background-color: color-mix(in srgb, var(--s-color-text, #000) 88%, transparent);
-  color: var(--s-color-bg-cell, #fff);
+  background-color: var(--s-color-bg-tooltip, #1f1f1f);
+  color: var(--s-color-text-tooltip, rgba(255, 255, 255, 0.92));
   font-size: 12px;
-  line-height: 20px;
+  line-height: 1.5;
+  box-shadow: var(--s-shadow-elevated);
   pointer-events: none;
   box-sizing: border-box;
 

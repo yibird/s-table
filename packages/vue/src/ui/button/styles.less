@@ -16,10 +16,10 @@
   border-radius: var(--s-radius-md);
   outline: none;
   transition:
-    color var(--s-duration-normal) var(--s-ease-in-out),
-    border-color var(--s-duration-normal) var(--s-ease-in-out),
-    background-color var(--s-duration-normal) var(--s-ease-in-out),
-    box-shadow var(--s-duration-normal) var(--s-ease-in-out);
+    color var(--s-duration-fast) var(--s-ease-out),
+    border-color var(--s-duration-fast) var(--s-ease-out),
+    background-color var(--s-duration-fast) var(--s-ease-out),
+    box-shadow var(--s-duration-fast) var(--s-ease-out);
   user-select: none;
   touch-action: manipulation;
   line-height: 1.5715;
@@ -28,19 +28,13 @@
   color: var(--s-color-text);
 
   &:hover {
-    color: var(--s-primary-color);
-    border-color: var(--s-primary-color);
+    color: var(--_s-primary-text);
+    border-color: var(--_s-primary-text);
   }
 
   &:active {
-    color: var(
-      --s-primary-color-active,
-      color-mix(in srgb, var(--s-primary-color, #1677ff) 85%, black)
-    );
-    border-color: var(
-      --s-primary-color-active,
-      color-mix(in srgb, var(--s-primary-color, #1677ff) 85%, black)
-    );
+    color: var(--_s-primary-active);
+    border-color: var(--_s-primary-active);
   }
 
   // 键盘焦点指示（WCAG 2.4.7）：统一焦点环 token。
@@ -76,26 +70,14 @@
     border-color: var(--s-primary-color);
 
     &:hover {
-      background-color: var(
-        --s-primary-color-hover,
-        color-mix(in srgb, var(--s-primary-color, #1677ff) 80%, white)
-      );
-      border-color: var(
-        --s-primary-color-hover,
-        color-mix(in srgb, var(--s-primary-color, #1677ff) 80%, white)
-      );
+      background-color: var(--_s-primary-hover);
+      border-color: var(--_s-primary-hover);
       color: var(--s-color-text-inverse);
     }
 
     &:active {
-      background-color: var(
-        --s-primary-color-active,
-        color-mix(in srgb, var(--s-primary-color, #1677ff) 85%, black)
-      );
-      border-color: var(
-        --s-primary-color-active,
-        color-mix(in srgb, var(--s-primary-color, #1677ff) 85%, black)
-      );
+      background-color: var(--_s-primary-active);
+      border-color: var(--_s-primary-active);
       color: var(--s-color-text-inverse);
     }
 
@@ -107,6 +89,7 @@
         background-color: var(--s-color-error-hover);
         border-color: var(--s-color-error-hover);
       }
+
       &:active {
         background-color: var(--s-color-error-active);
         border-color: var(--s-color-error-active);
@@ -114,29 +97,18 @@
     }
 
     &.s-btn-ghost {
-      color: var(--s-primary-color);
+      color: var(--_s-primary-text);
       background-color: transparent;
-      border-color: var(--s-primary-color);
+      border-color: var(--_s-primary-text);
 
       &:hover {
-        color: var(
-          --s-primary-color-hover,
-          color-mix(in srgb, var(--s-primary-color, #1677ff) 80%, white)
-        );
-        border-color: var(
-          --s-primary-color-hover,
-          color-mix(in srgb, var(--s-primary-color, #1677ff) 80%, white)
-        );
+        color: var(--_s-primary-hover);
+        border-color: var(--_s-primary-hover);
       }
+
       &:active {
-        color: var(
-          --s-primary-color-active,
-          color-mix(in srgb, var(--s-primary-color, #1677ff) 85%, black)
-        );
-        border-color: var(
-          --s-primary-color-active,
-          color-mix(in srgb, var(--s-primary-color, #1677ff) 85%, black)
-        );
+        color: var(--_s-primary-active);
+        border-color: var(--_s-primary-active);
       }
     }
   }
@@ -146,8 +118,8 @@
     border-style: dashed;
 
     &:hover {
-      color: var(--s-primary-color);
-      border-color: var(--s-primary-color);
+      color: var(--_s-primary-text);
+      border-color: var(--_s-primary-text);
     }
   }
 
@@ -160,6 +132,7 @@
       background-color: var(--s-color-bg-hover);
       color: var(--s-color-text);
     }
+
     &:active {
       background-color: var(--s-color-bg-active);
     }
@@ -171,6 +144,7 @@
         background-color: var(--s-color-error-bg);
         color: var(--s-color-error);
       }
+
       &:active {
         background-color: color-mix(in srgb, var(--s-color-error) 20%, transparent);
       }
@@ -181,19 +155,14 @@
   &-link {
     border-color: transparent;
     background-color: transparent;
-    color: var(--s-primary-color);
+    color: var(--_s-primary-text);
 
     &:hover {
-      color: var(
-        --s-primary-color-hover,
-        color-mix(in srgb, var(--s-primary-color, #1677ff) 80%, white)
-      );
+      color: var(--_s-primary-hover);
     }
+
     &:active {
-      color: var(
-        --s-primary-color-active,
-        color-mix(in srgb, var(--s-primary-color, #1677ff) 85%, black)
-      );
+      color: var(--_s-primary-active);
     }
 
     &.s-btn-danger {
@@ -202,6 +171,7 @@
       &:hover {
         color: var(--s-color-error-hover);
       }
+
       &:active {
         color: var(--s-color-error-active);
       }
@@ -217,6 +187,7 @@
       color: var(--s-color-error-hover);
       border-color: var(--s-color-error-hover);
     }
+
     &:active {
       color: var(--s-color-error-active);
       border-color: var(--s-color-error-active);
@@ -232,14 +203,14 @@
   &-disabled,
   &[disabled] {
     cursor: not-allowed;
-    color: var(--s-color-text-quaternary);
+    color: var(--_s-text-quaternary);
     background-color: var(--s-color-bg-disabled);
     border-color: var(--s-color-border-control);
     pointer-events: none;
 
     &:hover,
     &:active {
-      color: var(--s-color-text-quaternary);
+      color: var(--_s-text-quaternary);
       background-color: var(--s-color-bg-disabled);
       border-color: var(--s-color-border-control);
     }
@@ -268,17 +239,16 @@
   }
 
   &-icon-only {
-    padding-left: 0;
-    padding-right: 0;
+    padding-inline: 0;
 
     &.s-btn-small {
-      width: 24px;
+      width: var(--s-control-height-sm);
     }
     &.s-btn-middle {
-      width: 32px;
+      width: var(--s-control-height-md);
     }
     &.s-btn-large {
-      width: 40px;
+      width: var(--s-control-height-lg);
     }
   }
 }

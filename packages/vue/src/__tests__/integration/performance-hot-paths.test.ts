@@ -11,7 +11,7 @@ import {
 import { useRafValue } from '../../hooks/common';
 import { useTableAtoms } from '../../adapter';
 import { createCellRenderCache } from '../../components/body/cellRenderCache';
-import { useFlipAnimation } from '../../interaction/useFlipAnimation';
+import { useFlipAnimation } from '../../utils/useFlipAnimation';
 import { useCellRange } from '../../hooks/interaction';
 import { buildRenderedColumnWindow } from '../../hooks/column';
 import { useExpandable } from '../../hooks/data';
@@ -154,7 +154,7 @@ describe('性能热路径回', () => {
       columns,
       dataSource: [{ id: 1, value: 'value' }],
       rowKey: 'id',
-      virtual: { y: false, x: true, columnOverscan: 3 },
+      virtual: { y: false, x: true, overscan: { x: 3 } },
       cellRangeSelection: {},
       ref: tableRef,
     } as never);
@@ -541,7 +541,7 @@ describe('性能热路径回', () => {
         focusColumnId: 'b',
       },
     ]);
-    expect(range!.currentRange.value).toEqual({ startRow: 0, startCol: 0, endRow: 1, endCol: 1 });
+    expect(range!.cellRange.value).toEqual({ startRow: 0, startCol: 0, endRow: 1, endCol: 1 });
     const anchorCell = table!.getRow('r0').getAllCellsByColumnId().a!;
     const focusCell = table!.getRow('r1').getAllCellsByColumnId().b!;
     expect(anchorCell.getIsSelected()).toBe(true);
@@ -549,7 +549,7 @@ describe('性能热路径回', () => {
     expect(focusCell.getSelectionEdges()).toMatchObject({ bottom: true, right: true });
 
     document.dispatchEvent(new MouseEvent('mouseup'));
-    expect(range!.isDragging.value).toBe(false);
+    expect(range!.isCellRangeDragging.value).toBe(false);
   });
 
   it('框选焦点在同一矩形内移动时只更新焦点所在行', async () => {
@@ -632,8 +632,8 @@ describe('性能热路径回', () => {
 
     const removeListener = vi.spyOn(document, 'removeEventListener');
     range!.handleCellMouseDown('r0', 'a', new MouseEvent('mousedown'));
-    expect(range!.isDragging.value).toBe(true);
-    expect(range!.currentRange.value).toEqual({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
+    expect(range!.isCellRangeDragging.value).toBe(true);
+    expect(range!.cellRange.value).toEqual({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
 
     app.unmount();
     app = null;
@@ -645,8 +645,8 @@ describe('性能热路径回', () => {
       ([type]) => type === 'mouseup'
     );
     expect(removedMouseUpListeners).toHaveLength(1);
-    expect(range!.isDragging.value).toBe(false);
-    expect(range!.currentRange.value).toEqual({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
+    expect(range!.isCellRangeDragging.value).toBe(false);
+    expect(range!.cellRange.value).toEqual({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
   });
 
   it('框选：功能未启用时不扫描 dataSource 或调用业务 rowKey', async () => {
@@ -1043,8 +1043,8 @@ describe('性能热路径回', () => {
       columns,
       dataSource,
       virtual: true,
-      onScrollToBottom: listener.value,
-      onScrollToBottomOnce: single.value,
+      ...(listener.value ? { onScrollToBottom: listener.value } : {}),
+      ...(single.value ? { onScrollToBottomOnce: single.value } : {}),
     }));
     app = mounted.app;
     try {
@@ -1075,6 +1075,74 @@ describe('性能热路径回', () => {
       mounted.app.unmount();
       app = null;
       mounted.host.remove();
+    }
+  });
+
+  it('触底降级路径在内容高度变化后重新判定并允许再次触发', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    let resizeCallback: ResizeObserverCallback | undefined;
+    class ResizeObserverMock {
+      constructor(callback: ResizeObserverCallback) {
+        resizeCallback = callback;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+
+    const scrollElement = document.createElement('div');
+    const sentinel = document.createElement('div');
+    scrollElement.appendChild(sentinel);
+    document.body.appendChild(scrollElement);
+    Object.defineProperty(scrollElement, 'clientHeight', { value: 100, configurable: true });
+    Object.defineProperty(scrollElement, 'scrollHeight', { value: 100, configurable: true });
+    let scrollTop = 0;
+    Object.defineProperty(scrollElement, 'scrollTop', {
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value;
+      },
+      configurable: true,
+    });
+
+    const reachedBottom = vi.fn();
+    let scrollState: ReturnType<typeof useScroll> | undefined;
+    const mountHost = document.createElement('div');
+    document.body.appendChild(mountHost);
+    const testApp = createApp({
+      setup() {
+        scrollState = useScroll({
+          scrollElementRef: ref<HTMLElement | null>(scrollElement),
+          scrollToBottom: {
+            sentinel: ref<HTMLElement | null>(sentinel),
+            offset: ref(50),
+            onScrollToBottom: reachedBottom,
+          },
+        });
+        return () => null;
+      },
+    });
+    testApp.mount(mountHost);
+    try {
+      await nextTick();
+      expect(reachedBottom).toHaveBeenCalledTimes(1);
+      expect(scrollState!.isScrollToBottom.value).toBe(true);
+
+      Object.defineProperty(scrollElement, 'scrollHeight', { value: 180, configurable: true });
+      resizeCallback?.([], {} as ResizeObserver);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await nextTick();
+      expect(scrollState!.isScrollToBottom.value).toBe(false);
+
+      scrollTop = 140;
+      scrollElement.dispatchEvent(new Event('scroll'));
+      expect(reachedBottom).toHaveBeenCalledTimes(2);
+    } finally {
+      testApp.unmount();
+      scrollElement.remove();
+      mountHost.remove();
+      vi.unstubAllGlobals();
     }
   });
 

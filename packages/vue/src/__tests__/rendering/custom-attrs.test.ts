@@ -47,7 +47,7 @@ describe('customRow / customCell / customHeaderCell', () => {
             id: 'name',
             accessorKey: 'name',
             header: 'Name',
-            ...(target === 'complex-cell' ? { onCell: () => ({ colSpan: 1 }) } : {}),
+            ...(target === 'complex-cell' ? { spanRows: false } : {}),
           },
         ],
         dataSource: [{ id: 1, name: 'a' }],
@@ -108,7 +108,7 @@ describe('customRow / customCell / customHeaderCell', () => {
           id: 'name',
           accessorKey: 'name',
           header: 'Name',
-          ...(target === 'complex-cell' ? { onCell: () => ({ colSpan: 1 }) } : {}),
+          ...(target === 'complex-cell' ? { spanRows: false } : {}),
         },
       ];
       const mounted = mountSTable<Row>(() => ({
@@ -209,7 +209,7 @@ describe('customRow / customCell / customHeaderCell', () => {
         { id: 2, name: 'b' },
       ],
       rowKey: 'id',
-      virtual: { x: true, y: false, columnOverscan: 1 },
+      virtual: { x: true, y: false, overscan: { x: 1 } },
       customCell,
     });
     app = mounted.app;

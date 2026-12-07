@@ -76,106 +76,140 @@ describe('cellRangeSelection', () => {
     expect(firstCell().classList.contains('s-table-cell-range-selected')).toBe(false);
   });
 
-  it.each([undefined, false, true])(
-    '框选完成保留选区，仅显式 toggleRowSelection=%s 联动受控选择',
-    async (toggleRowSelection) => {
-      const updated = vi.fn();
-      const selected = vi.fn();
-      const rangeSelected = vi.fn();
-      const mounted = mountSTable<Row>({
-        columns,
-        dataSource,
-        rowKey: 'id',
-        selectedRowKeys: [2],
-        rowSelection: { type: 'checkbox' },
-        cellRangeSelection: toggleRowSelection === undefined ? {} : { toggleRowSelection },
-        'onUpdate:selectedRowKeys': updated,
-        onSelectChange: selected,
-        onCellRangeSelect: rangeSelected,
-      });
-      ({ app, host } = mounted);
-      await nextTick();
-      const cells = host.querySelectorAll('tbody td[data-column-id="id"]');
-      cells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-      cells[1]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-      document.dispatchEvent(new MouseEvent('mouseup'));
-      await nextTick();
-      expect(rangeSelected).toHaveBeenCalledWith(
-        { startRow: 0, startCol: 1, endRow: 1, endCol: 1 },
-        dataSource
-      );
-      expect(host.querySelectorAll('.s-table-cell-range-selected')).toHaveLength(2);
-      expect(updated.mock.calls).toEqual(toggleRowSelection ? [[[1]]] : []);
-      expect(selected).toHaveBeenCalledTimes(toggleRowSelection ? 1 : 0);
-      expect(host.querySelector('.s-table-row-selected')?.getAttribute('data-row-key')).toBe('2');
-    }
-  );
+  it('框选与行选择完全独立，不会改变 checkbox 选中状态', async () => {
+    const updated = vi.fn();
+    const selected = vi.fn();
+    const rangeSelected = vi.fn();
+    const mounted = mountSTable<Row>({
+      columns,
+      dataSource,
+      rowKey: 'id',
+      selectedRowKeys: [2],
+      rowSelection: { type: 'checkbox' },
+      cellRangeSelection: true,
+      'onUpdate:selectedRowKeys': updated,
+      onSelectChange: selected,
+      onCellRangeSelect: rangeSelected,
+    });
+    ({ app, host } = mounted);
+    await nextTick();
+    const cells = host.querySelectorAll('tbody td[data-column-id="id"]');
+    cells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    cells[1]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+    expect(rangeSelected).toHaveBeenCalledWith(
+      { startRow: 0, startCol: 1, endRow: 1, endCol: 1 },
+      dataSource
+    );
+    expect(host.querySelectorAll('.s-table-cell-range-selected')).toHaveLength(2);
+    expect(updated).not.toHaveBeenCalled();
+    expect(selected).not.toHaveBeenCalled();
+    expect(host.querySelector('.s-table-row-selected')?.getAttribute('data-row-key')).toBe('2');
+  });
 
-  it('rangeSelection 可显式关闭旧属性启用的框选，撤去别名后恢复', async () => {
-    const state = reactive<{ alias?: false | 'single' }>({});
-    const mounted = mountSTable<Row>(() => ({
+  it('拖拽框选期间实时触发 cellRangeChange，松手时触发一次 cellRangeSelect', async () => {
+    const changes: Array<STableCellRange | null> = [];
+    const selects: Array<{ range: STableCellRange; count: number }> = [];
+    const mounted = mountSTable<Row>({
       columns,
       dataSource,
       rowKey: 'id',
       cellRangeSelection: true,
-      rangeSelection: state.alias,
-    }));
-    ({ app, host } = mounted);
-    const clickCell = async () => {
-      await nextTick();
-      host!
-        .querySelector('tbody td')!
-        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-      document.dispatchEvent(new MouseEvent('mouseup'));
-      await nextTick();
-      return host!.querySelectorAll('.s-table-cell-range-selected').length;
-    };
-    expect(await clickCell()).toBe(1);
-    state.alias = false;
-    expect(await clickCell()).toBe(0);
-    state.alias = 'single';
-    expect(await clickCell()).toBe(1);
-    state.alias = undefined;
-    expect(await clickCell()).toBe(1);
-  });
-
-  it('cell 模式框选联动选择列，范围内未选行选中、已选行取消', async () => {
-    const selections: Array<Array<string | number>> = [];
-    const mounted = mountSTable<Row>({
-      columns,
-      dataSource: [
-        { id: 1, name: 'A' },
-        { id: 2, name: 'B' },
-        { id: 3, name: 'C' },
-      ],
-      rowKey: 'id',
-      rowSelection: { type: 'checkbox' },
-      defaultSelectedRowKeys: [2],
-      cellRangeSelection: { toggleRowSelection: true },
-      onSelectChange: (keys: Array<string | number>) => selections.push(keys),
+      onCellRangeChange: (range: STableCellRange | null) => changes.push(range),
+      onCellRangeSelect: (range: STableCellRange, rows: Row[]) =>
+        selects.push({ range, count: rows.length }),
     } as never);
-    app = mounted.app;
-    host = mounted.host;
+    ({ app, host } = mounted);
     await nextTick();
 
     const rows = [...host.querySelectorAll<HTMLElement>('tbody tr.s-table-row')];
-    const cell = (index: number) =>
-      rows[index]!.querySelector<HTMLElement>('td.s-table-cell[data-column-id="id"]')!;
-    const dragTo = (index: number) => {
-      cell(0).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-      cell(index).dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    const r0c0 = rows[0]!.querySelector<HTMLElement>('td[data-column-id="id"]')!;
+    const r0c1 = rows[0]!.querySelector<HTMLElement>('td[data-column-id="name"]')!;
+    const r1c1 = rows[1]!.querySelector<HTMLElement>('td[data-column-id="name"]')!;
+
+    r0c0.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(changes).toEqual([{ startRow: 0, startCol: 0, endRow: 0, endCol: 0 }]);
+    expect(selects).toHaveLength(0);
+
+    r0c1.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    r1c1.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    expect(changes).toEqual([
+      { startRow: 0, startCol: 0, endRow: 0, endCol: 0 },
+      { startRow: 0, startCol: 0, endRow: 0, endCol: 1 },
+      { startRow: 0, startCol: 0, endRow: 1, endCol: 1 },
+    ]);
+    expect(selects).toHaveLength(0);
+
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    expect(changes).toHaveLength(3);
+    expect(selects).toEqual([
+      { range: { startRow: 0, startCol: 0, endRow: 1, endCol: 1 }, count: 2 },
+    ]);
+  });
+
+  it('右键点击选区内保持已有选区，点击选区外收敛到目标单格', async () => {
+    let instance: STableInstance<Row> | null = null;
+    const mounted = mountSTable<Row>({
+      columns,
+      dataSource,
+      rowKey: 'id',
+      cellRangeSelection: true,
+      ref: (value: unknown) => {
+        instance = value as STableInstance<Row>;
+      },
+    } as never);
+    ({ app, host } = mounted);
+    await nextTick();
+
+    const rows = [...host.querySelectorAll<HTMLElement>('tbody tr.s-table-row')];
+    const r0c0 = rows[0]!.querySelector<HTMLElement>('td[data-column-id="id"]')!;
+    const r0c1 = rows[0]!.querySelector<HTMLElement>('td[data-column-id="name"]')!;
+    const r1c1 = rows[1]!.querySelector<HTMLElement>('td[data-column-id="name"]')!;
+
+    r0c0.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    r0c1.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+    expect(instance!.getCellRange()).toEqual({ startRow: 0, startCol: 0, endRow: 0, endCol: 1 });
+
+    // 右键按下与 contextmenu 落在已选区域内：不破坏原选区。
+    r0c1.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 2 }));
+    r0c1.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(instance!.getCellRange()).toEqual({ startRow: 0, startCol: 0, endRow: 0, endCol: 1 });
+
+    // 右键落在选区外：收敛为目标单格。
+    r1c1.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 2 }));
+    r1c1.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(instance!.getCellRange()).toEqual({ startRow: 1, startCol: 1, endRow: 1, endCol: 1 });
+  });
+
+  it('整行拖拽与单元格框选互斥：trigger=row 时自动禁用框选', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const mounted = mountSTable<Row>({
+        columns,
+        dataSource,
+        rowKey: 'id',
+        rowDrag: { trigger: 'row' },
+        cellRangeSelection: true,
+      });
+      ({ app, host } = mounted);
+      await nextTick();
+
+      const firstCell = host.querySelector<HTMLElement>('tbody td[data-column-id="id"]')!;
+      firstCell.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })
+      );
       document.dispatchEvent(new MouseEvent('mouseup'));
-    };
+      await nextTick();
 
-    dragTo(2);
-    await nextTick();
-    // 1、3 未选中 → 选中；2 已选中 → 取消。
-    expect(selections.at(-1)).toEqual([1, 3]);
-
-    dragTo(2);
-    await nextTick();
-    // 再次框选同一范围时反向切换。
-    expect(selections.at(-1)).toEqual([2]);
+      expect(host.querySelectorAll('.s-table-cell-range-selected')).toHaveLength(0);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('固定行使用 top/center/bottom 视觉顺序计算范围、记录和 mouseleave', async () => {
@@ -194,7 +228,7 @@ describe('cellRangeSelection', () => {
       defaultPinnedRowKeys: { top: [3], bottom: [1] },
       cellRangeSelection: {},
       onCellRangeSelect: (range: STableCellRange, rows: Row[]) => selected.push({ range, rows }),
-      onRowMouseleave: ({ record }: { record: Row }) => leaves.push(record.id),
+      onRowMouseLeave: ({ record }: { record: Row }) => leaves.push(record.id),
     } as never);
     app = mounted.app;
     host = mounted.host;
@@ -589,5 +623,150 @@ describe('cellRangeSelection', () => {
 
     expect(event.defaultPrevented).toBe(false);
     expect(onCellRangeCopy).not.toHaveBeenCalled();
+  });
+
+  it('默认（selectionColumn）框选覆盖选择列时按行翻转 Checkbox 选中状态，跳过禁用行且单次点击 Checkbox 不重复翻转', async () => {
+    const fourRows: Row[] = [
+      { id: 1, name: 'A' },
+      { id: 2, name: 'B' },
+      { id: 3, name: 'C' },
+      { id: 4, name: 'D' },
+    ];
+    const selectedKeys = reactive<{ value: Array<string | number> }>({ value: [2] });
+    const updated = vi.fn((keys: Array<string | number>) => {
+      selectedKeys.value = keys;
+    });
+    const mounted = mountSTable<Row>(() => ({
+      columns,
+      dataSource: fourRows,
+      rowKey: 'id',
+      selectedRowKeys: selectedKeys.value,
+      rowSelection: {
+        type: 'checkbox',
+        getCheckboxProps: (record) => ({ disabled: record.id === 3 }),
+      },
+      cellRangeSelection: true,
+      'onUpdate:selectedRowKeys': updated,
+    }));
+    ({ app, host } = mounted);
+    await nextTick();
+
+    const selCells = host.querySelectorAll(`tbody td[data-column-id="${SELECTION_COLUMN_ID}"]`);
+    const idCells = host.querySelectorAll('tbody td[data-column-id="id"]');
+    // 拖拽框选行 1–4（覆盖选择列与 ID 列）：行 1 选中、行 2 取消选中、行 3 禁用跳过、行 4 选中
+    selCells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    idCells[3]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+
+    expect(updated).toHaveBeenCalledTimes(1);
+    expect(selectedKeys.value).toEqual([1, 4]);
+
+    // 再次框选行 1–2 的选择列：行 1 取消选中、行 2 选中
+    selCells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    selCells[1]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+
+    expect(updated).toHaveBeenCalledTimes(2);
+    expect(selectedKeys.value).toEqual([2, 4]);
+
+    // 直接点击 Checkbox 标签仅触发 Checkbox 自身切换一次，不触发框选二次翻转
+    const row1Checkbox = selCells[0]!.querySelector<HTMLElement>('.s-checkbox-wrapper')!;
+    row1Checkbox.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    row1Checkbox.click();
+    await nextTick();
+
+    expect(updated).toHaveBeenCalledTimes(3);
+    expect(selectedKeys.value).toEqual([1, 2, 4]);
+  });
+
+  it('toggleRowSelection 为 true 时框选任意多格业务列均翻转行选中，单击单格不翻转', async () => {
+    const selectedKeys = reactive<{ value: Array<string | number> }>({ value: [] });
+    const updated = vi.fn((keys: Array<string | number>) => {
+      selectedKeys.value = keys;
+    });
+    const mounted = mountSTable<Row>(() => ({
+      columns,
+      dataSource,
+      rowKey: 'id',
+      selectedRowKeys: selectedKeys.value,
+      rowSelection: { type: 'checkbox' },
+      cellRangeSelection: { toggleRowSelection: true },
+      'onUpdate:selectedRowKeys': updated,
+    }));
+    ({ app, host } = mounted);
+    await nextTick();
+
+    const idCells = host.querySelectorAll('tbody td[data-column-id="id"]');
+    const nameCells = host.querySelectorAll('tbody td[data-column-id="name"]');
+
+    // 单击单个业务单元格仅聚焦，不翻转行勾选
+    idCells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+    expect(updated).not.toHaveBeenCalled();
+
+    // 框选行 1–2 的业务列 → 两行均选中
+    idCells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    idCells[1]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+    expect(selectedKeys.value).toEqual([1, 2]);
+
+    // 同行横向框选两列 → 仅行 1 取消选中，行 2 保持选中
+    idCells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    nameCells[0]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+    expect(selectedKeys.value).toEqual([2]);
+  });
+
+  it('toggleRowSelection 为 false 或 radio 模式下框选不改变行选中状态', async () => {
+    const updatedDisabled = vi.fn();
+    const mountedDisabled = mountSTable<Row>({
+      columns,
+      dataSource,
+      rowKey: 'id',
+      rowSelection: { type: 'checkbox' },
+      cellRangeSelection: { toggleRowSelection: false },
+      'onUpdate:selectedRowKeys': updatedDisabled,
+    });
+    ({ app, host } = mountedDisabled);
+    await nextTick();
+
+    const selCells = host.querySelectorAll(`tbody td[data-column-id="${SELECTION_COLUMN_ID}"]`);
+    selCells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    selCells[1]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+    expect(updatedDisabled).not.toHaveBeenCalled();
+
+    app.unmount();
+    host.remove();
+
+    const updatedRadio = vi.fn();
+    const mountedRadio = mountSTable<Row>({
+      columns,
+      dataSource,
+      rowKey: 'id',
+      rowSelection: { type: 'radio' },
+      cellRangeSelection: { toggleRowSelection: true },
+      'onUpdate:selectedRowKeys': updatedRadio,
+    });
+    ({ app, host } = mountedRadio);
+    await nextTick();
+
+    const radioSelCells = host.querySelectorAll(
+      `tbody td[data-column-id="${SELECTION_COLUMN_ID}"]`
+    );
+    radioSelCells[0]!.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    );
+    radioSelCells[1]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+    expect(updatedRadio).not.toHaveBeenCalled();
   });
 });

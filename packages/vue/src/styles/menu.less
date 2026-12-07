@@ -1,19 +1,28 @@
 @import './mixins.less';
 
-// 右键菜单（Teleport 到 body，全局作用域）
-.s-table-context-menu {
+// 右键菜单与框选弹出层（Teleport 到 body，全局作用域）
+.s-table-context-menu,
+.s-table-cell-range-popover {
   z-index: var(--s-z-index-dropdown);
   position: fixed;
 
-  // 菜单容器
   &-inner {
     .s-popover-surface();
     box-sizing: border-box;
+    color: var(--s-color-text);
+    box-shadow: var(--s-shadow-menu);
+  }
+}
+
+.s-table-cell-range-popover-inner {
+  padding: 6px 10px;
+}
+
+.s-table-context-menu {
+  // 菜单容器
+  &-inner {
     min-width: 120px;
     padding: 4px;
-    color: var(--s-color-text);
-    // 右键菜单悬浮于任意内容之上，需要更强的分离感，覆盖为两层阴影。
-    box-shadow: var(--s-shadow-menu);
   }
 
   // 菜单项
@@ -29,7 +38,7 @@
     font-size: 14px;
     line-height: 22px;
     color: var(--s-color-text);
-    text-align: left;
+    text-align: start;
     white-space: nowrap;
 
     &:hover {
@@ -57,7 +66,7 @@
     }
 
     &-disabled {
-      color: var(--s-color-text-quaternary);
+      color: var(--_s-text-quaternary);
       cursor: not-allowed;
 
       &:hover {
@@ -79,7 +88,7 @@
   &-divider {
     height: 1px;
     margin: 4px 0;
-    background-color: var(--s-color-border);
+    background-color: var(--s-color-border-secondary);
   }
 
   // 分组标题

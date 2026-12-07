@@ -4,7 +4,7 @@ export { STable };
 // 直接指向具体文件，避免公共入口依赖聚合 barrel 而把无关组件/图标带入消费端。
 export { default as SummaryRow } from './components/summary/SummaryRow.vue';
 export { default as SummaryCell } from './components/summary/SummaryCell.vue';
-export { default as DragHandleIcon } from './components/icon/DragHandleIcon.vue';
+export { DragHandleIcon } from './components/icon';
 export { en_US, zh_CN, type STableLocale, type STableLocaleOverrides } from './locales';
 export { createSTableColumnHelper } from './utils/column';
 export default STable;
@@ -16,6 +16,8 @@ export type {
   STableEmits,
   STableSlots,
   STableContextMenuSlotContext,
+  STableCellRangeCell,
+  STableCellRangePopoverSlotContext,
   STableInstance,
   STableSortItem,
   // 列类型
@@ -26,7 +28,6 @@ export type {
   STableColumns,
   STableAccessorColumn,
   STableAccessorKeyColumn,
-  STableDataIndexColumn,
   STableAccessorFnColumn,
   STableDisplayColumn,
   STableGroupColumn,
@@ -47,6 +48,7 @@ export type {
   STableSpanColumns,
   // 配置类型
   STablePaginationProps,
+  STablePerformanceConfig,
   STableVirtualProps,
   STableTree,
   STableEditConfig,
@@ -73,7 +75,8 @@ export type {
   STableSeq,
   STableCellRange,
   STableCellRangeSelection,
-  STableCellProps,
+  STableCellRangePopoverConfig,
+  STableCellRangePopoverPlacement,
   STableGroupRowSlotContext,
   STablePinnedRowKeys,
   STableRowSelection,

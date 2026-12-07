@@ -34,12 +34,8 @@ export type STableEmits<TData extends RowData = RowData> = {
   'update:expandedRowKeys': [keys: STableRowKey[]];
   /** `v-model:groupBy` 更新事件。 */
   'update:groupBy': [groupBy: string[]];
-  /** 分组列变化事件。 */
-  groupByChange: [groupBy: string[]];
   /** `v-model:pinnedRowKeys` 更新事件。 */
   'update:pinnedRowKeys': [keys: Required<STablePinnedRowKeys>];
-  /** 固定行变化事件。 */
-  pinnedRowsChange: [keys: Required<STablePinnedRowKeys>];
   /** `v-model:sorting` 更新事件。 */
   'update:sorting': [sorting: STableSortItem[]];
   /** `v-model:editing` 更新事件。 */
@@ -92,13 +88,13 @@ export type STableEmits<TData extends RowData = RowData> = {
   rowClick: [payload: STableRowEvent<TData, MouseEvent>];
   rowDoubleClick: [payload: STableRowEvent<TData, MouseEvent>];
   rowContextMenu: [payload: STableRowEvent<TData, MouseEvent>];
-  rowMouseenter: [payload: STableRowEvent<TData, MouseEvent>];
-  rowMouseleave: [payload: STableRowEvent<TData, MouseEvent>];
+  rowMouseEnter: [payload: STableRowEvent<TData, MouseEvent>];
+  rowMouseLeave: [payload: STableRowEvent<TData, MouseEvent>];
   cellClick: [payload: STableCellEvent<TData, MouseEvent>];
   cellDoubleClick: [payload: STableCellEvent<TData, MouseEvent>];
   cellContextMenu: [payload: STableCellEvent<TData, MouseEvent>];
-  cellMouseenter: [payload: STableCellEvent<TData, MouseEvent>];
-  cellMouseleave: [payload: STableCellEvent<TData, MouseEvent>];
+  cellMouseEnter: [payload: STableCellEvent<TData, MouseEvent>];
+  cellMouseLeave: [payload: STableCellEvent<TData, MouseEvent>];
   /** 编辑生命周期。 */
   editStart: [editing: STableEditingState, record: TData];
   editChange: [editing: STableEditingState, record: TData];
@@ -108,5 +104,5 @@ export type STableEmits<TData extends RowData = RowData> = {
   editCancel: [editing: STableEditingState, record: TData];
   editValidateError: [message: string | undefined, editing: STableEditingState, record: TData];
   /** 单元格键盘事件。 */
-  cellKeydown: [payload: STableCellEvent<TData, KeyboardEvent>];
+  cellKeyDown: [payload: STableCellEvent<TData, KeyboardEvent>];
 };

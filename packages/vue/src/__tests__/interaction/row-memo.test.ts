@@ -74,7 +74,7 @@ describe('行响应式与单元格渲染缓存', () => {
       columns: wideColumns,
       dataSource,
       rowKey: 'id',
-      virtual: { y: false, x: virtualX.value, columnOverscan: 1 },
+      virtual: { y: false, x: virtualX.value, overscan: { x: 1 } },
     }));
     app = mounted.app;
     host = mounted.host;

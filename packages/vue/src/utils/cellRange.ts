@@ -2,7 +2,7 @@ import type { STableCellRangeSelection } from '../types';
 
 /**
  * 归一化单元格框选配置。
- * 支持布尔值、'single' 以及完整配置对象，对齐 Surely Vue 的使用方式。
+ * 支持布尔值（`true` 多区间）、`'single'`（单区间）以及完整配置对象。
  */
 export const normalizeCellRangeSelection = (
   config: boolean | 'single' | STableCellRangeSelection | undefined
@@ -18,14 +18,3 @@ export const normalizeCellRangeSelection = (
   }
   return { ...config };
 };
-
-/**
- * 解析 `rangeSelection` 别名与 `cellRangeSelection`。
- *
- * 未传别名时沿用 cellRangeSelection；显式 false 表示关闭。
- */
-export const resolveCellRangeSelection = (
-  rangeSelection: boolean | 'single' | STableCellRangeSelection | undefined,
-  cellRangeSelection: boolean | 'single' | STableCellRangeSelection | undefined
-): STableCellRangeSelection | undefined =>
-  normalizeCellRangeSelection(rangeSelection ?? cellRangeSelection);

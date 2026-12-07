@@ -1,26 +1,29 @@
+@import '../../styles/mixins.less';
+
 // Input 样式
 .s-input-wrapper {
   position: relative;
   display: inline-flex;
   align-items: stretch;
+  box-sizing: border-box;
   width: 100%;
   border-radius: var(--s-radius-md);
   border: 1px solid var(--s-color-border-control);
   background-color: var(--s-color-bg-cell);
   transition:
-    border-color var(--s-duration-normal) var(--s-ease-in-out),
-    box-shadow var(--s-duration-normal) var(--s-ease-in-out);
+    border-color var(--s-duration-fast) var(--s-ease-out),
+    box-shadow var(--s-duration-fast) var(--s-ease-out);
   cursor: text;
 
   &:hover {
-    border-color: var(--s-primary-color);
+    border-color: var(--_s-primary-text);
   }
 
   // ── Focus ──
   &-focused {
-    border-color: var(--s-primary-color);
+    border-color: var(--_s-primary-text);
     box-shadow: 0 0 0 var(--s-focus-ring-width)
-      color-mix(in srgb, var(--s-primary-color) 12%, transparent);
+      color-mix(in srgb, var(--_s-primary-text) 14%, transparent);
   }
 
   // ── 禁用 ──
@@ -29,9 +32,13 @@
     background-color: var(--s-color-bg-disabled);
     border-color: var(--s-color-border-control);
 
+    &:hover {
+      border-color: var(--s-color-border-control);
+    }
+
     .s-input {
       cursor: not-allowed;
-      color: var(--s-color-text-quaternary);
+      color: var(--_s-text-quaternary);
     }
   }
 
@@ -91,7 +98,7 @@
     resize: vertical;
 
     &::placeholder {
-      color: var(--s-color-text-quaternary);
+      color: var(--_s-text-quaternary);
     }
 
     textarea& {
@@ -109,25 +116,37 @@
   }
 
   .s-input-prefix {
-    padding-left: 4px;
+    padding-inline-start: 6px;
   }
+
   .s-input-suffix {
-    padding-right: 4px;
+    padding-inline-end: 6px;
   }
 
   .s-input-clear {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--s-color-text-quaternary);
+    padding: 2px 4px;
+    margin: 0 2px;
+    border: 0;
+    border-radius: var(--s-radius-sm);
+    background: transparent;
+    color: var(--s-color-text-icon);
     cursor: pointer;
     font-size: 12px;
-    transition: color var(--s-duration-fast) var(--s-ease-out);
+    transition:
+      color var(--s-duration-fast) var(--s-ease-out),
+      background-color var(--s-duration-fast) var(--s-ease-out);
     flex-shrink: 0;
-    padding: 0 4px;
 
     &:hover {
-      color: var(--s-color-text-tertiary);
+      color: var(--s-color-text-secondary);
+      background-color: var(--s-color-bg-hover);
+    }
+
+    &:focus-visible {
+      .s-focus-ring();
     }
   }
 }
@@ -144,14 +163,14 @@
   white-space: nowrap;
 
   &-before {
-    border-right: 0;
+    border-inline-end: 0;
     border-radius: var(--s-radius-md) 0 0 var(--s-radius-md);
-    margin-left: -1px;
+    margin-inline-start: -1px;
   }
 
   &-after {
-    border-left: 0;
+    border-inline-start: 0;
     border-radius: 0 var(--s-radius-md) var(--s-radius-md) 0;
-    margin-right: -1px;
+    margin-inline-end: -1px;
   }
 }

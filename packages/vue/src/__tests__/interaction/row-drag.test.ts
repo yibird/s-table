@@ -97,7 +97,7 @@ describe('行拖拽排', () => {
     expect(events[0]!.dataSource.map((row) => row.id)).toEqual([1, 4, 2, 3]);
   });
 
-  it('rowDragEnd 接收到落点信息并可通过 Promise 取消移动', async () => {
+  it('beforeDrop 接收到落点信息并可通过 Promise 取消移动', async () => {
     const events: STableRowOrderChangeEvent<Row>[] = [];
     const calls: STableRowOrderChangeEvent<Row>[] = [];
     const mounted = mountSTable<Row>({
@@ -108,7 +108,7 @@ describe('行拖拽排', () => {
       ],
       rowKey: 'id',
       rowDrag: {
-        rowDragEnd: async (payload: STableRowOrderChangeEvent<Row>) => {
+        beforeDrop: async (payload: STableRowOrderChangeEvent<Row>) => {
           calls.push(payload);
           return false;
         },
@@ -529,6 +529,117 @@ describe('行拖拽排', () => {
     expect(readLayout).not.toHaveBeenCalled();
   });
 
+  it('起拖后数据插入导致索引位移时仍按稳定行 ID 移动', async () => {
+    const state = reactive({
+      data: [
+        { id: 1, name: 'A' },
+        { id: 2, name: 'B' },
+        { id: 3, name: 'C' },
+      ] as Row[],
+    });
+    const events: STableRowOrderChangeEvent<Row>[] = [];
+    const mounted = mountSTable<Row>(() => ({
+      columns,
+      dataSource: state.data,
+      rowKey: 'id',
+      rowDrag: true,
+      onRowOrderChange: (payload: STableRowOrderChangeEvent<Row>) => events.push(payload),
+    }));
+    app = mounted.app;
+    host = mounted.host;
+    await nextTick();
+
+    const handle = host.querySelector<HTMLElement>(
+      'tbody tr[data-row-key="2"] .s-table-drag-handle'
+    )!;
+    handle.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+
+    state.data = [{ id: 0, name: 'X' }, ...state.data];
+    await nextTick();
+    const target = host.querySelector<HTMLElement>('tbody tr[data-row-key="3"]')!;
+    target.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+    target.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+
+    expect(events[0]!.rowKeys).toEqual([2]);
+    expect(events[0]!.fromIndex).toBe(2);
+    expect(events[0]!.dataSource.map((row) => row.id)).toEqual([0, 1, 3, 2]);
+  });
+
+  it('beforeDrop 等待期间启用排序后放弃提交', async () => {
+    let instance: import('../../types').STableInstance<Row> | null = null;
+    const events: STableRowOrderChangeEvent<Row>[] = [];
+    let resolveDrop!: (accepted: boolean) => void;
+    const mounted = mountSTable<Row>({
+      columns: [
+        { id: 'id', accessorKey: 'id', header: 'ID', sorter: true },
+        { id: 'name', accessorKey: 'name', header: 'Name' },
+      ],
+      dataSource: [
+        { id: 1, name: 'A' },
+        { id: 2, name: 'B' },
+      ],
+      rowKey: 'id',
+      rowDrag: {
+        beforeDrop: () =>
+          new Promise<boolean>((resolve) => {
+            resolveDrop = resolve;
+          }),
+      },
+      ref: (value: unknown) => {
+        instance = value as import('../../types').STableInstance<Row>;
+      },
+      onRowOrderChange: (payload: STableRowOrderChangeEvent<Row>) => events.push(payload),
+    } as never);
+    app = mounted.app;
+    host = mounted.host;
+    await nextTick();
+
+    const rows = [...host.querySelectorAll<HTMLElement>('tbody tr.s-table-row')];
+    rows[0]!
+      .querySelector<HTMLElement>('.s-table-drag-handle')!
+      .dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+    rows[1]!.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+    rows[1]!.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+    instance!.setSorting([{ columnId: 'id', order: 'ascend' }]);
+    await nextTick();
+
+    resolveDrop(true);
+    await Promise.resolve();
+    await nextTick();
+    expect(events).toEqual([]);
+  });
+
+  it('多选拖拽块中任一行无权限时拒绝整块', async () => {
+    const events: STableRowOrderChangeEvent<Row>[] = [];
+    const mounted = mountSTable<Row>({
+      columns,
+      dataSource: [
+        { id: 1, name: 'A' },
+        { id: 2, name: 'B' },
+        { id: 3, name: 'C' },
+      ],
+      rowKey: 'id',
+      rowSelection: { type: 'checkbox' },
+      defaultSelectedRowKeys: [1, 2],
+      rowDrag: {
+        multiple: true,
+        canDrag: ({ record }: { record: Row }) => record.id !== 2,
+      },
+      onRowOrderChange: (payload: STableRowOrderChangeEvent<Row>) => events.push(payload),
+    } as never);
+    app = mounted.app;
+    host = mounted.host;
+    await nextTick();
+
+    const start = new Event('dragstart', { bubbles: true, cancelable: true });
+    host
+      .querySelector<HTMLElement>('tbody tr[data-row-key="1"] .s-table-drag-handle')!
+      .dispatchEvent(start);
+    expect(start.defaultPrevented).toBe(true);
+    expect(events).toEqual([]);
+  });
+
   it('异步 beforeDrop 等待期间数据变化时放弃过期行重排', async () => {
     const state = reactive({
       data: [
@@ -568,5 +679,84 @@ describe('行拖拽排', () => {
 
     expect(events).toEqual([]);
     expect(state.data.map((row) => row.id)).toEqual([1, 2, 3]);
+  });
+
+  it('树形数据开启 rowDrag.multiple 时自动降级为单行拖拽', async () => {
+    interface TreeRow extends Row {
+      children?: TreeRow[];
+    }
+    const events: STableRowOrderChangeEvent<TreeRow>[] = [];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const mounted = mountSTable<TreeRow>({
+        columns: [
+          { id: 'id', accessorKey: 'id', header: 'ID' },
+          { id: 'name', accessorKey: 'name', header: 'Name' },
+        ],
+        dataSource: [
+          { id: 1, name: 'row-1', children: [{ id: 11, name: 'row-1-1' }] },
+          { id: 2, name: 'row-2' },
+          { id: 3, name: 'row-3' },
+        ],
+        rowKey: 'id',
+        tree: { childrenColumnName: 'children' },
+        rowSelection: { type: 'checkbox' },
+        defaultSelectedRowKeys: [1, 2],
+        rowDrag: { multiple: true },
+        onRowOrderChange: (payload: STableRowOrderChangeEvent<TreeRow>) => events.push(payload),
+      } as never);
+      app = mounted.app;
+      host = mounted.host;
+      await nextTick();
+
+      const rows = Array.from(host.querySelectorAll<HTMLElement>('tbody tr.s-table-row'));
+      rows[0]!
+        .querySelector<HTMLElement>('.s-table-drag-handle')!
+        .dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+      rows[2]!.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+      rows[2]!.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+      await nextTick();
+
+      expect(events).toHaveLength(1);
+      expect(events[0]!.rowKeys).toEqual([1]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('异步 beforeDrop 确认期间 dragend 不会提前清除拖拽源高亮，完成后统一复位', async () => {
+    let resolveDrop!: (accepted: boolean) => void;
+    const beforeDrop = () =>
+      new Promise<boolean>((resolve) => {
+        resolveDrop = resolve;
+      });
+    const mounted = mountSTable<Row>({
+      columns,
+      dataSource: [
+        { id: 1, name: 'row-1' },
+        { id: 2, name: 'row-2' },
+      ],
+      rowKey: 'id',
+      rowDrag: { beforeDrop },
+    });
+    app = mounted.app;
+    host = mounted.host;
+    await nextTick();
+
+    const rows = Array.from(host.querySelectorAll<HTMLElement>('tbody tr.s-table-row'));
+    const handle = rows[0]!.querySelector<HTMLElement>('.s-table-drag-handle')!;
+    handle.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+    rows[1]!.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+    rows[1]!.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+    // 浏览器原生 DnD 会在 drop 启动异步确认后立刻派发 dragend。
+    handle.dispatchEvent(new Event('dragend', { bubbles: true }));
+    await nextTick();
+
+    expect(host.querySelectorAll('.s-table-row-drag-source')).toHaveLength(1);
+
+    resolveDrop(false);
+    await vi.waitFor(() => {
+      expect(host!.querySelectorAll('.s-table-row-drag-source')).toHaveLength(0);
+    });
   });
 });

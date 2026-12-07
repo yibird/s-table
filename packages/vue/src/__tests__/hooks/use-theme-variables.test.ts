@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
+import { THEME_VARIABLES } from '../../theme/tokens';
 import { collectThemeVariables, invalidateThemeVariableCache } from '../../theme/useThemeVariables';
 import { getOwnerDocument, getOwnerWindow } from '../../utils/dom';
 
@@ -38,5 +41,16 @@ describe('useThemeVariables', () => {
   it('preserves the owner document and window for document nodes', () => {
     expect(getOwnerDocument(document)).toBe(document);
     expect(getOwnerWindow(document)).toBe(window);
+  });
+
+  it('registers every --s-* token declared in token.less inside THEME_VARIABLES', () => {
+    const tokenLessPath = resolve(import.meta.dirname, '../../styles/token.less');
+    const source = readFileSync(tokenLessPath, 'utf8');
+    const declared = new Set(
+      Array.from(source.matchAll(/(--s-[a-z0-9-]+)\s*:/g), (match) => match[1]!)
+    );
+    const registered = new Set<string>(THEME_VARIABLES);
+    const missing = Array.from(declared).filter((name) => !registered.has(name));
+    expect(missing).toEqual([]);
   });
 });

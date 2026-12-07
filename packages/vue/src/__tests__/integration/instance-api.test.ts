@@ -58,7 +58,7 @@ describe('实例 API 集成', () => {
     await nextTick();
     expect(instance.getSelectedRowKeys()).toHaveLength(30);
     expect(instance.getSelectedRows()).toHaveLength(30);
-    instance.toggleRowSelection(data[0]!, false);
+    instance.toggleRowSelection(1, false);
     expect(instance.getSelectedRowKeys()).toHaveLength(29);
     instance.clearSelection();
     expect(instance.getSelectedRowKeys()).toHaveLength(0);
@@ -119,11 +119,11 @@ describe('实例 API 集成', () => {
     expect(instance.getCurrentPageData()).toHaveLength(5);
 
     expect(instance.getColumnSizing()).toEqual({});
-    expect(instance.setColumnSizing('name', 200)).toBe(true);
+    expect(instance.setColumnSize('name', 200)).toBe(true);
     await nextTick();
     expect(instance.getColumnSizing().name).toBe(200);
-    expect(instance.getColumnWidth('name')).toBe(200);
-    expect(instance.setColumnSizing('missing', 100)).toBe(false);
+    expect(instance.getColumnSize('name')).toBe(200);
+    expect(instance.setColumnSize('missing', 100)).toBe(false);
     instance.resetColumnSizing();
     await nextTick();
     expect(instance.getColumnSizing()).toEqual({});
@@ -132,12 +132,12 @@ describe('实例 API 集成', () => {
     instance.setSearch('name', 'row-1');
     await nextTick();
     expect(instance.getFilters()).toEqual({ dept: ['tech'] });
-    expect(instance.getSearch()).toEqual({ name: 'row-1' });
+    expect(instance.getSearches()).toEqual({ name: 'row-1' });
     instance.clearFilter();
     instance.clearSearch();
     await nextTick();
     expect(instance.getFilters()).toEqual({});
-    expect(instance.getSearch()).toEqual({});
+    expect(instance.getSearches()).toEqual({});
 
     instance.toggleSort('dept');
     await nextTick();

@@ -118,6 +118,57 @@ test.describe('第二轮：固定行', () => {
     await expect(page.getByTestId('pinned-keys')).toHaveText('3|5,1');
     expect((await publicRowKeys(scope)).slice(-2)).toEqual(['5', '1']);
   });
+
+  test('固定行与相邻普通行保持单条 1px 边框且不叠加', async ({ page }) => {
+    const scope = page.getByTestId('pinned-row-table');
+
+    const initial = await scope.evaluate((root) => {
+      const topCell = root.querySelector<HTMLElement>('.s-table-row-pinned-top .s-table-cell')!;
+      const bottomRow = root.querySelector<HTMLElement>('.s-table-row-pinned-bottom')!;
+      const prevCell =
+        bottomRow.previousElementSibling?.querySelector<HTMLElement>('.s-table-cell');
+      const bottomCell = bottomRow.querySelector<HTMLElement>('.s-table-cell')!;
+      return {
+        topBorderBottom: getComputedStyle(topCell).borderBottomColor,
+        topShadow: getComputedStyle(topCell).boxShadow,
+        prevBorderBottom: prevCell ? getComputedStyle(prevCell).borderBottomColor : null,
+        bottomShadow: getComputedStyle(bottomCell).boxShadow,
+      };
+    });
+
+    expect(initial.topBorderBottom).toBe('rgb(232, 232, 232)');
+    expect(initial.topShadow).toBe('none');
+    expect(initial.prevBorderBottom).toBe('rgba(0, 0, 0, 0)');
+    expect(initial.bottomShadow).toContain('0px -1px 0px');
+    expect(initial.bottomShadow).not.toContain('inset');
+
+    await page.getByTestId('pin-top').click();
+    await page.getByTestId('pin-bottom').click();
+    await expect(scope.locator('.s-table-row-pinned-top')).toHaveCount(2);
+    await expect(scope.locator('.s-table-row-pinned-bottom')).toHaveCount(2);
+
+    const stacked = await scope.evaluate((root) => {
+      const topRows = Array.from(root.querySelectorAll<HTMLElement>('.s-table-row-pinned-top'));
+      const bottomRows = Array.from(
+        root.querySelectorAll<HTMLElement>('.s-table-row-pinned-bottom')
+      );
+      return {
+        firstTopBorderBottom: getComputedStyle(topRows[0]!.querySelector('.s-table-cell')!)
+          .borderBottomColor,
+        lastTopBorderBottom: getComputedStyle(topRows[1]!.querySelector('.s-table-cell')!)
+          .borderBottomColor,
+        firstBottomShadow: getComputedStyle(bottomRows[0]!.querySelector('.s-table-cell')!)
+          .boxShadow,
+        secondBottomShadow: getComputedStyle(bottomRows[1]!.querySelector('.s-table-cell')!)
+          .boxShadow,
+      };
+    });
+
+    expect(stacked.firstTopBorderBottom).toBe('rgb(240, 240, 240)');
+    expect(stacked.lastTopBorderBottom).toBe('rgb(232, 232, 232)');
+    expect(stacked.firstBottomShadow).toContain('0px -1px 0px');
+    expect(stacked.secondBottomShadow).not.toContain('0px -1px 0px');
+  });
 });
 
 test.describe('第二轮：固定行滚动与菜单筛选', () => {

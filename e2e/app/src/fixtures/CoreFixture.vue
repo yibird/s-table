@@ -282,4 +282,60 @@ const clearPipelineState = () => {
     <h2>Custom loading example</h2>
     <CustomLoadingDemo />
   </section>
+
+  <section class="fixture-section" data-testid="empty-layout-tables">
+    <h2>Empty layout centering</h2>
+    <div data-testid="empty-fixed-table">
+      <STable row-key="id" :columns="equalWidthColumns" :data-source="[]" style="height: 360px" />
+    </div>
+    <div data-testid="empty-virtual-table">
+      <STable
+        row-key="id"
+        virtual
+        :columns="equalWidthColumns"
+        :data-source="[]"
+        style="height: 360px"
+      />
+    </div>
+    <div data-testid="empty-summary-table">
+      <STable
+        row-key="id"
+        bordered
+        :columns="equalWidthColumns"
+        :data-source="[]"
+        style="height: 360px"
+      >
+        <template #summary>
+          <SummaryRow>
+            <SummaryCell :index="0" :col-span="4">Empty Summary</SummaryCell>
+          </SummaryRow>
+        </template>
+      </STable>
+    </div>
+  </section>
+
+  <section class="fixture-section" data-testid="scoped-theme-section">
+    <h2>Scoped primary theme</h2>
+    <div data-testid="scoped-theme-scope" style="--s-primary-color: #0f766e">
+      <div data-testid="scoped-theme-checkbox-table">
+        <STable
+          row-key="id"
+          :columns="equalWidthColumns"
+          :data-source="pipelineRows.slice(0, 3)"
+          :row-selection="{ type: 'checkbox' }"
+          :default-selected-row-keys="[1]"
+          :pagination="{ defaultPageSize: 2, showSizeChanger: true }"
+        />
+      </div>
+      <div data-testid="scoped-theme-radio-table">
+        <STable
+          row-key="id"
+          :columns="equalWidthColumns"
+          :data-source="pipelineRows.slice(0, 3)"
+          :row-selection="{ type: 'radio' }"
+          :default-selected-row-keys="[1]"
+        />
+      </div>
+    </div>
+  </section>
 </template>

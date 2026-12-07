@@ -8,3 +8,4 @@ export { default as SummaryCell } from './summary/SummaryCell.vue';
 export { default as Loading } from './loading/index.vue';
 export { default as Pagination } from './pagination/index.vue';
 export { default as ContextMenu } from './context-menu/index.vue';
+export { default as CellRangePopover } from './cell-range-popover/index.vue';

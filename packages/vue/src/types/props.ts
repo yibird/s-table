@@ -22,6 +22,7 @@ import type {
   STableExpandable,
   STableFooterContext,
   STablePaginationProps,
+  STablePerformanceConfig,
   STableRowDrag,
   STableRowSelection,
   STableSeq,
@@ -149,19 +150,9 @@ export interface STableProps<TData extends RowData = RowData> {
    */
   summaryFixed?: boolean;
   /**
-   * @description 对 dataSource 做深度监听，原地修改嵌套字段也会触发更新。
-   * @default false
+   * @description 高级性能与响应式逃生舱配置。
    */
-  deepWatchDataSource?: boolean;
-  /**
-   * @description 对 columns 做深度监听，原地修改嵌套配置也会触发重新归一化。
-   * @default false
-   */
-  deepWatchColumns?: boolean;
-  /** 渲染缓存忽略行索引与列 token；适用于纯渲染函数。 */
-  ignoreCellKey?: boolean;
-  /** 虚拟滚动按 row.id 保留已测量行高，数据刷新/重排后减少跳动。 */
-  preserveRow?: boolean;
+  performance?: STablePerformanceConfig;
   /**
    * @description 服务端分页模式。为 `true` 时组件「不」对 `dataSource` 再做客户端分页切片，
    * 直接渲染传入的当前页数据；分页交互（翻页 / 改页大小）通过 `pageChange` 事件与
@@ -189,17 +180,17 @@ export interface STableProps<TData extends RowData = RowData> {
   /** 是否允许按住修饰键累积多列排序。 */
   multiSort?: boolean;
   /**
-   * @description 虚拟滚动配置。`true` 兼容旧行为，仅开启纵向虚拟化；对象可分别控制 x/y 轴。
+   * @description 虚拟滚动配置。`true` 开启纵向虚拟化；对象可分别控制 x/y 轴与 overscan。
    * 可与客户端分页或 `manualPagination` 服务端分页组合使用，虚拟器消费当前页的最终行模型。
    * @default false
    */
   virtual?: boolean | STableVirtualProps<TData>;
   /**
-   * @description 显式允许关闭分页和纵向虚拟化时渲染超过建议上限的完整 DOM。
-   * 该选项只关闭开发态性能告警，不会改变渲染结果。
-   * @default false
+   * @description 滚动触底阈值（px）。滚动容器底部距离可视区域小于该值时触发 `scrollToBottom` 事件；
+   * 设置为 `0` 表示完全滚到底部才触发。不依赖虚拟滚动，普通限高表格同样生效。
+   * @default 50
    */
-  allowUnsafeFullRender?: boolean;
+  scrollToBottomOffset?: number;
   /** 树形数据配置。 */
   tree?: STableTree<TData>;
   /** 初始展开全部树节点/详情行。 */
@@ -218,7 +209,9 @@ export interface STableProps<TData extends RowData = RowData> {
   rowStyle?: CSSProperties | ((record: TData, rowIndex: number) => CSSProperties | undefined);
   /** 注入到 `<tr>` 的任意属性；结构属性与事件由组件保留。 */
   customRow?: (record: TData, rowIndex: number) => Record<string, unknown> | undefined;
-  /** 注入到 `<td>` 的任意属性；`onCell` 的合并结果优先。 */
+  /**
+   * @description 注入到 `<td>` 的任意属性。
+   */
   customCell?: (
     record: TData,
     rowIndex: number,
@@ -237,23 +230,16 @@ export interface STableProps<TData extends RowData = RowData> {
    */
   seq?: boolean | STableSeq<TData>;
   /**
-   * @description 单元格框选配置。可传入布尔值直接启停 cell 框选，或传入配置对象。
+   * @description 单元格框选配置。支持 `true`（多区间）、`'single'`（单区间）或完整配置对象。
    */
   cellRangeSelection?: boolean | 'single' | STableCellRangeSelection;
-  /**
-   * @description 单元格框选配置别名（对齐 Surely Vue 的 `rangeSelection` 属性）。
-   */
-  rangeSelection?: boolean | 'single' | STableCellRangeSelection;
   /**
    * @description 可取消的同步 callback prop，不是 emit。模板可用 `:on-cell-range-copy` 或 `@cell-range-copy`。
    * 包装组件须透传或返回回调结果；返回 `false` 不写入剪贴板、不拦截原生 copy，且 `copyCellRange()` 返回空串。
    * 未提供或返回其他值时默认允许复制。
    */
   onCellRangeCopy?: (payload: STableCellRangeCopyEvent) => boolean | void;
-  /** 触底监听器同时启用哨兵，事件及 .once 仍由 Vue 的 emit 派发。 */
-  onScrollToBottom?: () => void;
-  onScrollToBottomOnce?: () => void;
-  /** 启用单元格焦点与方向键导航，并派发 `cellKeydown`。 */
+  /** 启用单元格焦点与方向键导航，并派发 `cellKeyDown`。 */
   keyboardNavigation?: boolean;
   /** 行拖拽配置。`true` 使用默认配置；对象用于动画、多选和树形拖拽。 */
   rowDrag?: STableRowDrag<TData>;

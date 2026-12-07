@@ -23,7 +23,7 @@
       <textarea
         v-if="type === 'textarea'"
         ref="inputRef"
-        class="s-input"
+        :class="['s-input', inputClass]"
         :value="modelValue"
         :placeholder="placeholder"
         :disabled="disabled"
@@ -32,11 +32,12 @@
         @input="handleInput"
         @focus="handleFocus"
         @blur="handleBlur"
+        @keydown="handleKeydown"
       />
       <input
         v-else
         ref="inputRef"
-        class="s-input"
+        :class="['s-input', inputClass]"
         :type="type"
         :value="modelValue"
         :placeholder="placeholder"
@@ -46,14 +47,27 @@
         @input="handleInput"
         @focus="handleFocus"
         @blur="handleBlur"
+        @keydown="handleKeydown"
       />
-      <span v-if="showClear" class="s-input-clear" @click.stop="handleClear">
-        <svg viewBox="64 64 896 896" width="1em" height="1em" fill="currentColor">
+      <button
+        v-if="showClear"
+        type="button"
+        :class="['s-input-clear', clearClass]"
+        :aria-label="clearLabel"
+        @click.stop="handleClear"
+      >
+        <svg
+          viewBox="64 64 896 896"
+          width="1em"
+          height="1em"
+          fill="currentColor"
+          aria-hidden="true"
+        >
           <path
             d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm165.4 618.2l-66-.3L512 563.4l-99.3 118.4-66.1.3c-4.4 0-8-3.5-8-8 0-1.9.7-3.7 1.9-5.2l130.1-155L340.5 359a8.32 8.32 0 01-1.9-5.2c0-4.4 3.6-8 8-8l66.1.3L512 464.6l99.3-118.4 66-.3c4.4 0 8 3.5 8 8 0 1.9-.7 3.7-1.9 5.2L553.5 514l130 155c1.2 1.5 1.9 3.3 1.9 5.2 0 4.4-3.6 8-8 8z"
           />
         </svg>
-      </span>
+      </button>
       <span v-if="slots.suffix" class="s-input-suffix">
         <slot name="suffix" />
       </span>
@@ -83,6 +97,8 @@ const emit = defineEmits<{
   change: [value: string];
   focus: [event: FocusEvent];
   blur: [event: FocusEvent];
+  keydown: [event: KeyboardEvent];
+  pressEnter: [event: KeyboardEvent];
   clear: [];
 }>();
 
@@ -121,6 +137,11 @@ const handleBlur = (event: FocusEvent) => {
   emit('blur', event);
 };
 
+const handleKeydown = (event: KeyboardEvent) => {
+  emit('keydown', event);
+  if (event.key === 'Enter') emit('pressEnter', event);
+};
+
 /** 清空输入值、发出相关事件并重新聚焦。 */
 const handleClear = () => {
   emit('update:modelValue', '');
@@ -133,4 +154,6 @@ const handleClear = () => {
 const focusInput = () => {
   inputRef.value?.focus();
 };
+
+defineExpose({ focus: focusInput });
 </script>

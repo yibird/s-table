@@ -1,91 +1,92 @@
 # 样式与主题
 
-主题定制优先使用 CSS Variables；局部结构调整使用 `styles` / `classes`。内部 DOM class 不是稳定 API，不建议作为业务选择器依赖。
+STable 采用 **Design Token（CSS Variables）+ 语义化 `styles` / `classes`** 双层定制体系：
 
-## CSS Variables
+- **色彩、对比度、暗黑模式、圆角与阴影**：通过 `--s-*` CSS Variables 覆盖，Teleport 到 `body` 的所有浮层（Filter / Search / HeaderMenu / Select / ContextMenu / Tooltip）在打开时会自动采集并同步触发节点上的全部 `--s-*` 变量。
+- **结构布局与局部排版**：通过稳定的 8 个语义化 `styles` / `classes` 槽位定制，避免耦合内部 DOM 类名。
+- **无障碍与偏好遵循**：内置明暗双主题 `color-scheme` 声明、全量 Dark Mode WCAG AA（≥ 4.5:1）对比度校调，并统一响应 `prefers-reduced-motion: reduce`。
 
-主题变量会作用于表格实例内部的控件；筛选、搜索、表头选择、Select 和右键菜单等 Teleport 浮层打开时，也会同步触发节点上的 `--s-*` 变量，因此实例级主题不会退回到根级默认值。未列出的 `--s-*` 自定义变量同样会被同步。
+## Design Token 清单（Light / Dark 对照）
 
-主色 hover / active、框选背景与边框、loading 颜色在未显式配置时会从当前实例的 `--s-primary-color` 派生；只覆盖主色即可保持交互状态一致，显式配置对应变量时仍以配置值优先。组件同时尊重 `prefers-reduced-motion: reduce`。
+所有默认值声明于 `:root`，暗色覆盖作用于 `[data-theme='dark']` 与 `.dark` 祖先节点。
 
-变量在 `:root` 提供默认值，并由 `.s-table` 实例作用域继承和消费。放在某个表格外层或直接放在表格 class 上即可局部覆盖。
+### 品牌与语义色
 
-### 主题与背景
+| CSS Variable                | Light 默认值             | Dark 默认值               | 说明                                                |
+| --------------------------- | ------------------------ | ------------------------- | --------------------------------------------------- |
+| `--s-primary-color`         | `#1677ff`                | `#1668dc`                 | 品牌实心主色（Primary 按钮、复选框填充）            |
+| `--s-primary-color-text`    | `var(--s-primary-color)` | `#4096ff`                 | 品牌前景文本 / 轮廓 / 图标高亮色（Dark 下 ≥ 5.4:1） |
+| `--s-primary-color-hover`   | `color-mix(82%, white)`  | `color-mix(76%, white)`   | 主色 hover 态（暗色域内独立重算）                   |
+| `--s-primary-color-active`  | `color-mix(88%, black)`  | `color-mix(82%, black)`   | 主色 active 态（暗色域内独立重算）                  |
+| `--s-color-error`           | `#ff4d4f`                | `#ff4d4f`                 | 错误 / 危险操作 / 编辑器校验失败色                  |
+| `--s-color-error-hover`     | `#ff7875`                | `#ff7875`                 | 危险态 hover                                        |
+| `--s-color-error-active`    | `#d9363e`                | `#d9363e`                 | 危险态 active                                       |
+| `--s-color-error-bg`        | `rgba(255, 77, 79, 0.1)` | `rgba(255, 77, 79, 0.18)` | 危险态浅底 / 校验失败柔光圈                         |
+| `--s-color-dirty-indicator` | `#fa8c16`                | `#e89a3c`                 | 脏单元格右上角琥珀三角提示色                        |
 
-| CSS Variable                      | 默认值                          | 描述               |
-| --------------------------------- | ------------------------------- | ------------------ |
-| `--s-primary-color`               | `#1677ff`                       | 主色               |
-| `--s-primary-color-hover`         | `color-mix(...)`                | 主色 hover 状态色  |
-| `--s-primary-color-active`        | `color-mix(...)`                | 主色 active 状态色 |
-| `--s-color-bg-header`             | `#fafafa`                       | 表头背景           |
-| `--s-color-bg-cell`               | `#fff`                          | 表体单元格背景     |
-| `--s-color-bg-row-hover`          | `#f7f7f7`                       | 行 hover 背景      |
-| `--s-color-bg-row-selected`       | `#e6f4ff`                       | 选中行背景         |
-| `--s-color-bg-row-selected-hover` | `#bae0ff`                       | 选中行 hover 背景  |
-| `--s-color-bg-row-striped`        | `#fafafa`                       | 斑马纹偶数行背景   |
-| `--s-color-bg-row-striped-hover`  | `#f0f0f0`                       | 斑马纹 hover 背景  |
-| `--s-color-bg-row-expanded`       | `#fafafa`                       | 展开行背景         |
-| `--s-color-bg-footer`             | `#f2f2f2`                       | Footer 背景        |
-| `--s-color-bg-summary`            | `#fafafa`                       | Summary 背景       |
-| `--s-color-bg-drag-source`        | `#e6f4ff`                       | 行拖拽源背景       |
-| `--s-color-bg-column-drag-source` | `#e6f4ff`                       | 列拖拽源表头背景   |
-| `--s-color-bg-cell-range`         | 可选覆盖（默认主题色 8% 混合）  | 框选范围背景       |
-| `--s-color-bg-cell-range-active`  | 可选覆盖（默认主题色 14% 混合） | 框选锚点背景       |
-| `--s-color-error`                 | `#ff4d4f`                       | 错误 / 危险色      |
-| `--s-color-error-hover`           | `#ff7875`                       | 危险态 hover       |
-| `--s-color-error-active`          | `#d9363e`                       | 危险态 active      |
-| `--s-color-error-bg`              | `rgba(255,77,79,.1)`            | 危险态浅背景       |
-| `--s-color-bg-disabled`           | `#f5f5f5`                       | 禁用控件背景       |
-| `--s-color-bg-loading`            | `rgba(255,255,255,.72)`         | 加载遮罩背景       |
-| `--s-color-loading-track`         | `color-mix(...)`                | 加载环轨道色       |
-| `--s-color-loading-active`        | `var(--s-primary-color)`        | 加载活动色         |
+### 表面与状态背景色
 
-### 边框、文本与交互
+| CSS Variable                          | Light 默认值                   | Dark 默认值                    | 说明                                                           |
+| ------------------------------------- | ------------------------------ | ------------------------------ | -------------------------------------------------------------- |
+| `--s-color-bg-cell`                   | `#fff`                         | `#141414`                      | 表体单元格画布背景                                             |
+| `--s-color-bg-header`                 | `#fafafa`                      | `#1d1d1d`                      | 表头与分组行背景                                               |
+| `--s-color-bg-elevated`               | `#fff`                         | `#1f1f1f`                      | 浮层抬升表面（Popup / Filter / Search / Select / ContextMenu） |
+| `--s-color-bg-tooltip`                | `#1f1f1f`                      | `#2b2b2b`                      | Tooltip 深底表面（明暗主题均不刺眼反转）                       |
+| `--s-color-text-tooltip`              | `rgba(255, 255, 255, 0.92)`    | `rgba(255, 255, 255, 0.92)`    | Tooltip 反色文本                                               |
+| `--s-color-bg-row-hover`              | `#f7f7f7`                      | `#262626`                      | 普通行 hover 背景                                              |
+| `--s-color-bg-row-selected`           | `#f0f7ff`                      | `#141b28`                      | 选中行背景                                                     |
+| `--s-color-bg-row-selected-hover`     | `#dbe9ff`                      | `#162339`                      | 选中行 hover 背景                                              |
+| `--s-color-bg-row-striped`            | `#fafafa`                      | `#1a1a1a`                      | 斑马纹偶数行背景                                               |
+| `--s-color-bg-row-striped-hover`      | `#f0f0f0`                      | `#262626`                      | 斑马纹偶数行 hover 背景                                        |
+| `--s-color-bg-row-expanded`           | `#fafafa`                      | `#1a1a1a`                      | 展开详情行背景                                                 |
+| `--s-color-bg-footer`                 | `#fafafa`                      | `#1d1d1d`                      | 页脚背景                                                       |
+| `--s-color-bg-summary`                | `#fafafa`                      | `#1a1a1a`                      | 汇总行（`<tfoot>`）背景                                        |
+| `--s-color-bg-drag-source`            | `#e6f4ff`                      | `#111a2c`                      | 行拖拽源背景                                                   |
+| `--s-color-bg-cell-editing`           | `color-mix(10% 主色)`          | `color-mix(20% 主色)`          | 编辑态整格高亮背景                                             |
+| `--s-color-bg-cell-range`             | `color-mix(8% 主色)`           | `color-mix(16% 主色)`          | 单元格框选高亮背景（优先级高于行 hover）                       |
+| `--s-color-bg-cell-range-active`      | `color-mix(14% 主色)`          | `color-mix(24% 主色)`          | 选中行与框选交集高亮背景                                       |
+| `--s-color-bg-cell-range-focused`     | `var(--s-color-bg-cell-range)` | `var(--s-color-bg-cell-range)` | 框选焦点格背景                                                 |
+| `--s-color-bg-disabled`               | `#f5f5f5`                      | `rgba(255, 255, 255, 0.08)`    | 禁用控件背景                                                   |
+| `--s-color-bg-loading`                | `rgba(255, 255, 255, 0.72)`    | `rgba(20, 20, 20, 0.72)`       | 加载遮罩背景                                                   |
+| `--s-color-loading-track` / `-active` | 主色 16% / 主色                | 亮主色 30% / 亮主色            | 加载指示器轨道与圆点                                           |
 
-| CSS Variable                  | 默认值                   | 描述             |
-| ----------------------------- | ------------------------ | ---------------- |
-| `--s-color-border-cell-range` | `var(--s-primary-color)` | 框选边框         |
-| `--s-color-border`            | `#f0f0f0`                | 通用分割线       |
-| `--s-color-border-control`    | `#d9d9d9`                | 控件边框         |
-| `--s-color-text`              | `rgba(0,0,0,.88)`        | 主文本           |
-| `--s-color-text-secondary`    | `rgba(0,0,0,.65)`        | 次文本（表头）   |
-| `--s-color-text-tertiary`     | `rgba(0,0,0,.45)`        | 辅助文本         |
-| `--s-color-text-quaternary`   | `rgba(0,0,0,.45)`        | 占位/禁用文本    |
-| `--s-color-text-icon`         | `#bfbfbf`                | 默认图标色       |
-| `--s-color-text-inverse`      | `#fff`                   | 实心按钮反色文本 |
-| `--s-color-sort-icon`         | `#a6a6a6`                | 排序图标默认色   |
-| `--s-color-sort-icon-hover`   | `#595959`                | 排序图标 hover   |
-| `--s-color-bg-hover`          | `rgba(0,0,0,.04)`        | 控件 hover 背景  |
-| `--s-color-bg-active`         | `rgba(0,0,0,.08)`        | 控件 active 背景 |
+### 边框、文本、交互与滚动条
 
-### 阴影、圆角、动效与层级
+| CSS Variable                           | Light 默认值                   | Dark 默认值                    | 说明                                                       |
+| -------------------------------------- | ------------------------------ | ------------------------------ | ---------------------------------------------------------- |
+| `--s-color-border`                     | `#e8e8e8`                      | `#333333`                      | 主分隔线（表格外框、表头底线、汇总与固定行边界）           |
+| `--s-color-border-secondary`           | `#f0f0f0`                      | `#262626`                      | 内部细网格线（单元格行/列分隔、菜单分隔线）                |
+| `--s-color-border-elevated`            | `#e8e8e8`                      | `#3a3a3a`                      | 浮层外轮廓描边                                             |
+| `--s-color-border-header-split`        | `rgba(0, 0, 0, 0.08)`          | `rgba(255, 255, 255, 0.14)`    | 无边框模式表头短竖线                                       |
+| `--s-color-border-control`             | `#d9d9d9`                      | `#424242`                      | 表单控件边框（Button / Input / Checkbox / Radio / Select） |
+| `--s-color-border-cell-range`          | `var(--s-primary-color-text)`  | `var(--s-primary-color-text)`  | 单元格框选外围边框与焦点锚点边框                           |
+| `--s-color-text`                       | `rgba(0, 0, 0, 0.88)`          | `rgba(255, 255, 255, 0.88)`    | 主文本（表头、表体、页脚、汇总）                           |
+| `--s-color-text-secondary`             | `rgba(0, 0, 0, 0.65)`          | `rgba(255, 255, 255, 0.68)`    | 次级文本                                                   |
+| `--s-color-text-tertiary`              | `rgba(0, 0, 0, 0.48)`          | `rgba(255, 255, 255, 0.56)`    | 辅助文本（空状态、分组计数、展开触发器）                   |
+| `--s-color-text-quaternary`            | `var(--s-color-text-tertiary)` | `var(--s-color-text-tertiary)` | 占位与禁用文本                                             |
+| `--s-color-text-icon`                  | `#bfbfbf`                      | `#8c8c8c`                      | 表头筛选 / 搜索 / 菜单图标默认色                           |
+| `--s-color-text-inverse`               | `#fff`                         | `#fff`                         | 实心按钮 / 校验气泡反色文本                                |
+| `--s-color-sort-icon` / `-hover`       | `#a6a6a6` / `#595959`          | `#8c8c8c` / `#d9d9d9`          | 排序图标默认与悬停色                                       |
+| `--s-color-bg-hover` / `-active`       | `0.04` / `0.08` 黑透           | `0.08` / `0.14` 白透           | 控件交互底色                                               |
+| `--s-color-scrollbar-thumb` / `-hover` | `0.18` / `0.32` 黑透           | `0.20` / `0.34` 白透           | 细雅滚动条滑块色                                           |
 
-| CSS Variable             | 默认值                       | 描述                   |
-| ------------------------ | ---------------------------- | ---------------------- |
-| `--s-color-shadow-fixed` | `rgba(0,0,0,.08)`            | 固定列阴影色           |
-| `--s-shadow-dropdown`    | `0 6px 16px rgba(0,0,0,.08)` | 下拉面板阴影           |
-| `--s-shadow-menu`        | 两层阴影                     | 右键菜单阴影           |
-| `--s-shadow-elevated`    | 两层轻阴影                   | 浮层通用抬升阴影       |
-| `--s-radius-sm`          | `4px`                        | 小圆角                 |
-| `--s-radius-md`          | `6px`                        | 中圆角                 |
-| `--s-radius-lg`          | `8px`                        | 大圆角                 |
-| `--s-focus-ring-width`   | `2px`                        | 焦点环宽度             |
-| `--s-focus-ring-offset`  | `2px`                        | 焦点环偏移             |
-| `--s-control-height-sm`  | `24px`                       | 小尺寸控件高度         |
-| `--s-control-height-md`  | `32px`                       | 中尺寸控件高度         |
-| `--s-control-height-lg`  | `40px`                       | 大尺寸控件高度         |
-| `--s-duration-fast`      | `0.1s`                       | 微交互动效             |
-| `--s-duration-normal`    | `0.2s`                       | 面板动效               |
-| `--s-ease-out`           | 标准缓出曲线                 | 交互过渡               |
-| `--s-ease-in-out`        | 标准缓入缓出曲线             | 面板/状态过渡          |
-| `--s-ease-out-quint`     | antd easeOutQuint 曲线       | 浮层入场               |
-| `--s-z-index-cell-fixed` | `2`                          | 固定列单元格           |
-| `--s-z-index-header`     | `10`                         | 固定表头               |
-| `--s-z-index-resizer`    | `15`                         | 列宽拖拽手柄           |
-| `--s-z-index-loading`    | `20`                         | 加载遮罩               |
-| `--s-z-index-dropdown`   | `30`                         | 过滤、搜索、选择下拉层 |
+### 阴影、圆角、尺寸、动效与层级
 
-## 局部主题
+| CSS Variable                                                                 | 默认值                                             | 说明                                    |
+| ---------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------- |
+| `--s-color-shadow-fixed`                                                     | Light `rgba(0,0,0,0.08)` / Dark `rgba(0,0,0,0.36)` | 固定列滚动边缘柔和渐变阴影              |
+| `--s-shadow-dropdown` / `--s-shadow-menu` / `--s-shadow-elevated`            | 两层轻阴影（暗色加深）                             | 浮层、右键菜单与提示气泡阴影            |
+| `--s-radius-sm` / `-md` / `-lg`                                              | `4px` / `6px` / `8px`                              | 控件与面板圆角阶梯                      |
+| `--s-table-radius`                                                           | `var(--s-radius-lg)`                               | `bordered` 外框圆角及无边框表头顶角圆角 |
+| `--s-control-height-sm` / `-md` / `-lg`                                      | `24px` / `32px` / `40px`                           | 内置控件高度阶梯                        |
+| `--s-focus-ring-width` / `-offset`                                           | `2px` / `2px`                                      | 无障碍键盘焦点环尺寸                    |
+| `--s-duration-fast` / `-normal`                                              | `0.1s` / `0.2s`                                    | 微交互与面板开合时长                    |
+| `--s-ease-out` / `-in-out` / `-out-quint`                                    | 缓动曲线                                           | 过渡与浮层入场曲线                      |
+| `--s-z-index-cell-fixed` / `-header` / `-resizer` / `-loading` / `-dropdown` | `2` / `10` / `15` / `20` / `30`                    | 分层堆叠上下文                          |
+
+## 局部主题与隔离
+
+将 CSS Variables 覆盖在 `.s-table` 类或任意外层容器上即可实现实例级定制，不会污染同页其他表格：
 
 ```vue
 <template>
@@ -102,39 +103,31 @@
 </style>
 ```
 
-组件内置 `[data-theme='dark']` 和 `.dark` 暗色变量。应用切换暗色模式时，将其中一个标记放到表格祖先节点。
-
-下面的示例在单个表格祖先节点覆盖主题变量，并使用 `styles` / `classes` 调整语义化单元格位置，不会影响文档中的其他表格。
-
 <demo vue="../../demos/s-table/theme.vue" />
 
 ### 多实例主题隔离
-
-CSS Variables 可以声明在任意表格祖先节点。不同祖先作用域下的实例独立继承变量，适合在同一页面呈现多个业务主题。
 
 <demo vue="../../demos/s-table/theme-isolation.vue" />
 
 ### 主题预设
 
-通过切换祖先节点 class，可以一次替换主色、背景、边框、圆角和浮层阴影等整组 Token。
-
 <demo vue="../../demos/s-table/theme-presets.vue" />
 
 ### 浮层主题继承
 
-下面的表格同时启用了列搜索、列筛选、批量选择、分页 Select 和右键菜单。打开这些浮层时，Teleport 节点会继续使用当前实例的红色主题变量。
+打开筛选、搜索、选择列菜单、分页 Select 与右键菜单时，Teleport 节点自动继承触发实例的主题变量：
 
 <demo vue="../../demos/s-table/theme-overlays.vue" />
 
-### 主题模式
+### 主题模式（Dark Mode）
 
-通过表格祖先节点的 data-theme="dark" 或 .dark 标记切换暗色变量。主题变量会作用于该祖先节点下的所有 STable 实例。
+在表格祖先节点挂载 `data-theme="dark"` 或 `.dark` 即可切换暗黑模式：
 
 <demo vue="../../demos/s-table/theme-mode.vue" />
 
 ## 语义化 Styles 与 Classes
 
-`styles` 与 `classes` 提供相同的 8 个语义位置，是稳定的结构定制入口。
+`styles` 与 `classes` 提供 8 个稳定结构定制入口：
 
 | Key               | 目标元素            | 推荐用途       |
 | ----------------- | ------------------- | -------------- |
@@ -161,17 +154,11 @@ const styles: STableStyles = {
 
 <demo vue="../../demos/s-table/styles-classes.vue" />
 
-## CSS Class 稳定性
+## CSS Class 稳定性约定
 
-| Class / 入口                          | 稳定性             | 用途                               |
-| ------------------------------------- | ------------------ | ---------------------------------- |
-| `.s-table`                            | 稳定根 class       | 局部变量覆盖和实例级布局           |
-| `.s-table-context-menu-item`          | 文档化菜单项 class | 让自定义右键菜单项匹配内置菜单外观 |
-| `classes.*` 注入的用户 class          | 稳定 API           | 语义化结构定制                     |
-| 其他 `.s-table-*` / `.s-pagination-*` | 内部实现           | 不保证跨版本结构与命名稳定         |
-
-## 修改范围建议
-
-- 品牌色、背景、边框和暗色适配使用变量，推荐修改。
-- 字号、行高等结构尺寸当前没有全部抽象为变量，可通过语义化 styles/classes 调整并进行回归测试。
-- 不要用 `!important` 覆盖固定列定位、虚拟行 transform 或拖拽状态，这些样式参与组件行为。
+| Class / 入口                          | 稳定性             | 用途                                                         |
+| ------------------------------------- | ------------------ | ------------------------------------------------------------ |
+| `.s-table`                            | 稳定根 class       | 局部变量覆盖和实例级布局                                     |
+| `.s-table-context-menu-item`          | 文档化菜单项 class | 自定义右键菜单项匹配内置外观                                 |
+| `classes.*` 注入的用户 class          | 稳定 API           | 语义化结构定制                                               |
+| 其他 `.s-table-*` / `.s-pagination-*` | 内部实现           | 不保证跨版本结构稳定，请勿用 `!important` 覆写定位/transform |

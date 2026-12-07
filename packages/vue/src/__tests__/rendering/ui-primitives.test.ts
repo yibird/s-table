@@ -4,6 +4,7 @@ import { Button } from '../../ui/button';
 import { Checkbox, CheckboxGroup } from '../../ui/checkbox';
 import { Radio, RadioGroup, type RadioValue } from '../../ui/radio';
 import { Input } from '../../ui/input';
+import { Popup } from '../../ui/popup';
 import { SizeContextKey, type SComponentSize } from '../../context/size';
 import { SummaryContextKey } from '../../context/summary';
 import Resizer from '../../components/header/Resizer.vue';
@@ -310,5 +311,100 @@ describe('SummaryCell', () => {
     expect(cell.className).toContain('demo-summary-cell');
     expect(cell.style.color).toBe('red');
     expect(cell.style.background).toBe('rgb(1, 2, 3)');
+  });
+});
+
+describe('Popup', () => {
+  it('支持触发切换、自定义容器挂载、外部点击关闭与 Escape 关闭', async () => {
+    const customContainer = document.createElement('div');
+    customContainer.className = 'popup-custom-root';
+    document.body.appendChild(customContainer);
+
+    try {
+      const openChanges: boolean[] = [];
+      mount(() =>
+        h(
+          Popup,
+          {
+            popupClass: 'demo-popup-panel',
+            getContainer: () => customContainer,
+            onOpenChange: (next: boolean) => openChanges.push(next),
+          },
+          {
+            trigger: ({ toggle, open }: { toggle: () => void; open: boolean }) =>
+              h(
+                'button',
+                { type: 'button', class: 'demo-trigger', 'aria-expanded': open, onClick: toggle },
+                'Open'
+              ),
+            default: () => h('button', { type: 'button', class: 'demo-inner-btn' }, 'Action'),
+          }
+        )
+      );
+
+      const trigger = host!.querySelector<HTMLButtonElement>('.demo-trigger')!;
+      trigger.click();
+      await nextTick();
+      const panel = customContainer.querySelector<HTMLElement>('.demo-popup-panel');
+      expect(panel).not.toBeNull();
+      expect(openChanges).toEqual([true]);
+
+      // Escape 关闭（happy-dom 不执行 CSS 过渡动画，退场节点会短暂保留，以 aria-expanded 与 openChange 为准）
+      panel!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await nextTick();
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(openChanges).toEqual([true, false]);
+
+      // 再次打开后点击外部关闭
+      trigger.click();
+      await nextTick();
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(customContainer.querySelector('.demo-popup-panel')).not.toBeNull();
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      await nextTick();
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(openChanges).toEqual([true, false, true, false]);
+    } finally {
+      customContainer.remove();
+    }
+  });
+
+  it('menuNavigation 模式支持 ArrowDown / End / Home 键盘导航', async () => {
+    mount(() =>
+      h(
+        Popup,
+        {
+          role: 'menu',
+          popupClass: 'demo-menu-panel',
+          menuNavigation: true,
+        },
+        {
+          trigger: ({ toggle }: { toggle: () => void }) =>
+            h('button', { type: 'button', class: 'demo-menu-trigger', onClick: toggle }, 'Menu'),
+          default: () => [
+            h('button', { type: 'button', class: 'menu-item-1' }, 'One'),
+            h('button', { type: 'button', class: 'menu-item-2' }, 'Two'),
+            h('button', { type: 'button', class: 'menu-item-3' }, 'Three'),
+          ],
+        }
+      )
+    );
+
+    host!.querySelector<HTMLButtonElement>('.demo-menu-trigger')!.click();
+    await nextTick();
+    await nextTick();
+
+    const panel = document.body.querySelector<HTMLElement>('.demo-menu-panel')!;
+    const items = panel.querySelectorAll<HTMLButtonElement>('button');
+    expect(document.activeElement).toBe(items[0]);
+
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(items[1]);
+
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(document.activeElement).toBe(items[2]);
+
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(document.activeElement).toBe(items[0]);
   });
 });

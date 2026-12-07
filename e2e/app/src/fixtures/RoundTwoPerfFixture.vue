@@ -49,8 +49,7 @@ const columns: STableColumn<PerfRow>[] = [
       style="height: 480px"
       :columns="columns"
       :data-source="rows"
-      :virtual="{ y: true, x: true, rowHeight: 36, overscan: 6, columnOverscan: 2 }"
-      :allow-unsafe-full-render="true"
+      :virtual="{ y: true, x: true, rowHeight: 36, overscan: { y: 6, x: 2 } }"
     />
   </section>
 </template>

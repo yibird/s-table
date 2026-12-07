@@ -11,9 +11,16 @@ type CellRenderDependencies = {
   columnSetToken: readonly string[];
   dataSourceToken: readonly unknown[] | undefined;
   rowIndex: number;
+  /** 单行 O(1) 脏补丁版本；为 0 表示未打补丁，变更时仅失效该行缓存。 */
+  rowRevision?: number;
+  /** 脏行自定义上下文构造器（可选，仅在命中脏补丁时调用）。 */
+  createContext?: () => object;
 };
 
-type CellRenderCacheEntry = Omit<CellRenderDependencies, 'columnSetToken' | 'dataSourceToken'> & {
+type CellRenderCacheEntry = Omit<
+  CellRenderDependencies,
+  'columnSetToken' | 'dataSourceToken' | 'createContext'
+> & {
   row: object;
   state: CachedCellRenderState;
 };
@@ -101,10 +108,12 @@ export const createCellRenderCache = <TData extends RowData>(
     } else {
       cached = cellFallbackCache.get(cell);
     }
+    const rowRevision = dependencies.rowRevision ?? 0;
     if (
       cached &&
       cached.row === cell.row &&
       cached.render === dependencies.render &&
+      (cached.rowRevision ?? 0) === rowRevision &&
       (ignoreCellKey ||
         (cached.columnToken === dependencies.columnToken &&
           cached.rowIndex === dependencies.rowIndex))
@@ -114,13 +123,14 @@ export const createCellRenderCache = <TData extends RowData>(
 
     const state: CachedCellRenderState = {
       render: dependencies.render,
-      props: cell.getContext(),
+      props: dependencies.createContext ? dependencies.createContext() : cell.getContext(),
     };
     const entry: CellRenderCacheEntry = {
       row: cell.row,
       render: dependencies.render,
       columnToken: dependencies.columnToken,
       rowIndex: dependencies.rowIndex,
+      rowRevision,
       state,
     };
     if (rowCache) rowCache.set(cacheKey, entry);

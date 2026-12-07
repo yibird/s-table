@@ -43,7 +43,7 @@ const preserveRow = shallowRef(true);
       :data-source="dataSource"
       row-key="id"
       :virtual="{ estimateSize: 44 }"
-      :preserve-row="preserveRow"
+      :performance="{ preserveRow }"
       style="height: 380px"
     />
   </div>

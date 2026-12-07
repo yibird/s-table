@@ -29,7 +29,7 @@ describe('性能开关', () => {
       columns: [{ id: 'name', accessorKey: 'name', header: 'Name' }],
       dataSource: state.data,
       rowKey: 'id',
-      deepWatchDataSource: true,
+      performance: { deepWatchDataSource: true },
     }));
     app = mounted.app;
     host = mounted.host;
@@ -49,7 +49,7 @@ describe('性能开关', () => {
       columns,
       dataSource: [{ id: 1, name: 'a' }],
       rowKey: 'id',
-      deepWatchColumns: true,
+      performance: { deepWatchColumns: true },
     }));
     app = mounted.app;
     host = mounted.host;

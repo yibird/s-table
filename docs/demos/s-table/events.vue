@@ -48,14 +48,14 @@ const onRow = (name: string, payload: STableRowEvent<Ticket, MouseEvent>) => {
       :data-source="dataSource"
       @row-click="(payload) => onRow('行点击', payload)"
       @row-double-click="(payload) => onRow('行双击', payload)"
-      @row-mouseenter="(payload) => onRow('进入行', payload)"
-      @row-mouseleave="(payload) => onRow('离开行', payload)"
+      @row-mouse-enter="(payload) => onRow('进入行', payload)"
+      @row-mouse-leave="(payload) => onRow('离开行', payload)"
       @cell-click="(payload) => onCell('单元格点击', payload)"
       @cell-double-click="(payload) => onCell('单元格双击', payload)"
       @cell-context-menu="(payload) => onCell('右键', payload)"
-      @cell-mouseenter="(payload) => onCell('进入单元格', payload)"
-      @cell-mouseleave="(payload) => onCell('离开单元格', payload)"
-      @cell-keydown="(payload) => recordLog(`键盘：${payload.event.key}，列 ${payload.columnId}`)"
+      @cell-mouse-enter="(payload) => onCell('进入单元格', payload)"
+      @cell-mouse-leave="(payload) => onCell('离开单元格', payload)"
+      @cell-key-down="(payload) => recordLog(`键盘：${payload.event.key}，列 ${payload.columnId}`)"
     />
     <ol class="event-log" aria-live="polite">
       <li v-for="(log, index) in logs" :key="`${index}-${log}`">{{ log }}</li>

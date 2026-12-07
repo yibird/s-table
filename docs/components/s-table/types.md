@@ -99,28 +99,31 @@ const salaryColumn: STableAccessorFnColumn<Employee, number> = {
 
 ## 配置类型
 
-| 类型                        | 泛型      | 作用                                 |
-| --------------------------- | --------- | ------------------------------------ |
-| `STablePaginationProps`     | 无        | 表格分页配置，包含受控/非受控字段    |
-| `STableVirtualProps`        | 无        | 横纵轴开关、行列 overscan 与尺寸估值 |
-| `STableTree`                | `<TData>` | 树节点读取、不可变写回与缩进         |
-| `STableEditConfig`          | `<TData>` | 编辑模式、触发、行权限与异步校验     |
-| `STableEditingState`        | 无        | 当前编辑目标与未提交草稿             |
-| `STableRowDragConfig`       | `<TData>` | 行动画、多行/树拖拽与 Drop 拦截      |
-| `STableColumnDragConfig`    | `<TData>` | 列动画与 Drop 拦截                   |
-| `STableCopyOptions`         | 无        | 框选复制分隔符、表头和剪贴板配置     |
-| `STableCellRangeCopyEvent`  | 无        | 可取消框选复制事件载荷               |
-| `STableExpandable`          | `<TData>` | 展开列行为                           |
-| `STableSeq`                 | `<TData>` | 序号列行为与渲染                     |
-| `STableCellRange`           | 无        | 起止行列索引组成的矩形范围           |
-| `STableCellRangeSelection`  | 无        | 单元格框选配置                       |
-| `STableCellProps`           | 无        | `rowSpan` / `colSpan`                |
-| `STableRowSelection`        | `<TData>` | 选择列行为                           |
-| `STableSelectionOption`     | `<TData>` | 自定义批量选择项                     |
-| `STableSelectionChangeInfo` | 无        | 选择变化来源 `type`                  |
-| `STableCheckboxProps`       | 无        | 行/表头选择控件状态、class 和 style  |
-| `STableStyles`              | 无        | 8 个语义化样式入口                   |
-| `STableClasses`             | 无        | 8 个语义化 class 入口                |
+| 类型                                | 泛型      | 作用                                                   |
+| ----------------------------------- | --------- | ------------------------------------------------------ |
+| `STablePaginationProps`             | 无        | 表格分页配置，包含受控/非受控字段                      |
+| `STableVirtualProps`                | 无        | 横纵轴开关、行列 overscan 与尺寸估值                   |
+| `STablePerformanceConfig`           | 无        | 深度监听、缓存键与行高保留等性能开关                   |
+| `STableTree`                        | `<TData>` | 树节点读取、不可变写回与缩进                           |
+| `STableEditConfig`                  | `<TData>` | 编辑模式、触发、行权限与异步校验                       |
+| `STableEditingState`                | 无        | 当前编辑目标与未提交草稿                               |
+| `STableRowDragConfig`               | `<TData>` | 行动画、多行/树拖拽与 Drop 拦截                        |
+| `STableColumnDragConfig`            | `<TData>` | 列动画与 Drop 拦截                                     |
+| `STableCopyOptions`                 | 无        | 框选复制分隔符、表头和剪贴板配置                       |
+| `STableCellRangeCopyEvent`          | 无        | 可取消框选复制事件载荷                                 |
+| `STableExpandable`                  | `<TData>` | 展开列行为                                             |
+| `STableSeq`                         | `<TData>` | 序号列行为与渲染                                       |
+| `STableCellRange`                   | 无        | 起止行列索引组成的矩形范围                             |
+| `STableCellRangeSelection`          | 无        | 单元格框选配置（多区间、复制格式、行选择联动与弹出层） |
+| `STableCellRangePopoverConfig`      | 无        | `#cellRangePopover` 弹出层定位、间距与最小触发格数配置 |
+| `STableCellRangeCell`               | `<TData>` | 框选弹出层中的单个选中业务单元格明细                   |
+| `STableCellRangePopoverSlotContext` | `<TData>` | `#cellRangePopover` 框选弹出层插槽作用域               |
+| `STableRowSelection`                | `<TData>` | 选择列行为                                             |
+| `STableSelectionOption`             | `<TData>` | 自定义批量选择项                                       |
+| `STableSelectionChangeInfo`         | 无        | 选择变化来源 `type`                                    |
+| `STableCheckboxProps`               | 无        | 行/表头选择控件状态、class 和 style                    |
+| `STableStyles`                      | 无        | 8 个语义化样式入口                                     |
+| `STableClasses`                     | 无        | 8 个语义化 class 入口                                  |
 
 ## 值与事件类型
 
@@ -131,7 +134,7 @@ const salaryColumn: STableAccessorFnColumn<Employee, number> = {
 | `STableColumnFixed`            | `'left' \| 'right'`                                            |
 | `STableSelectionType`          | `'checkbox' \| 'radio'`                                        |
 | `STableSortOrder`              | `'ascend' \| 'descend'`                                        |
-| `STableFilterMode`             | `'checkbox' \| 'menu' \| 'custom'`（`menu` 已废弃）            |
+| `STableFilterMode`             | `'checkbox' \| 'custom'`                                       |
 | `STableRowKey`                 | `string \| number`                                             |
 | `STableEditMode`               | `'cell' \| 'row'`                                              |
 | `STableDropPosition`           | `'before' \| 'after' \| 'inside'`                              |

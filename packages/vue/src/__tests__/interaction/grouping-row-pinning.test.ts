@@ -158,7 +158,6 @@ describe('分组与行固定集成', () => {
   it('受控分组只派发事件，不越过父级状态所有权', async () => {
     const tableRef = ref<STableInstance<Row>>();
     const updates: string[][] = [];
-    const changes: string[][] = [];
     const mounted = mountSTable<Row>({
       columns,
       dataSource,
@@ -166,7 +165,6 @@ describe('分组与行固定集成', () => {
       groupBy: [],
       ref: tableRef,
       'onUpdate:groupBy': (value: string[]) => updates.push(value),
-      onGroupByChange: (value: string[]) => changes.push(value),
     } as never);
     app = mounted.app;
     host = mounted.host;
@@ -174,7 +172,6 @@ describe('分组与行固定集成', () => {
 
     tableRef.value!.setGroupBy(['department']);
     expect(updates).toEqual([['department']]);
-    expect(changes).toEqual([['department']]);
     expect(tableRef.value!.getGroupBy()).toEqual([]);
   });
 
@@ -275,7 +272,6 @@ describe('分组与行固定集成', () => {
       tree: {},
       ref: tableRef,
       'onUpdate:groupBy': (value: string[]) => updates.push(value),
-      onGroupByChange: (value: string[]) => updates.push(value),
     } as never);
     app = mounted.app;
     host = mounted.host;
@@ -317,7 +313,6 @@ describe('分组与行固定集成', () => {
 
   it('受控固定状态派发快照，虚拟模式仍常驻固定行 DOM', async () => {
     const updates: Array<Required<STablePinnedRowKeys>> = [];
-    const changes: Array<Required<STablePinnedRowKeys>> = [];
     const tableRef = ref<STableInstance<Row>>();
     const mounted = mountSTable<Row>({
       columns,
@@ -327,7 +322,6 @@ describe('分组与行固定集成', () => {
       virtual: true,
       ref: tableRef,
       'onUpdate:pinnedRowKeys': (value: Required<STablePinnedRowKeys>) => updates.push(value),
-      onPinnedRowsChange: (value: Required<STablePinnedRowKeys>) => changes.push(value),
     } as never);
     app = mounted.app;
     host = mounted.host;
@@ -337,7 +331,6 @@ describe('分组与行固定集成', () => {
     expect(host.querySelector('[data-row-key="1"]')).not.toBeNull();
     tableRef.value!.pinRow(2, 'top');
     expect(updates).toEqual([{ top: [3, 2], bottom: [1] }]);
-    expect(changes).toEqual([{ top: [3, 2], bottom: [1] }]);
     expect(tableRef.value!.getPinnedRowKeys()).toEqual({ top: [3], bottom: [1] });
   });
 

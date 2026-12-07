@@ -15,7 +15,7 @@ const columns: STableColumn<Employee>[] = [
 
 const expandable: STableExpandable<Employee> = {
   multiple: false,
-  expandFixed: 'right',
+  fixed: 'right',
   expandIconColumnIndex: 1,
   isRowExpandable: (record) => record.id !== 2,
   expandIcon: ({ expanded, expandable, toggle, record }) =>

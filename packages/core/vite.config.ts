@@ -88,15 +88,20 @@ export default defineConfig({
     lib: {
       entry: {
         index: resolve(packageRoot, 'src/index.ts'),
+        export: resolve(packageRoot, 'src/export/index.ts'),
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,
     },
     outDir: resolve(packageRoot, 'dist'),
     emptyOutDir: true,
+    minify: 'oxc',
     sourcemap: true,
     rolldownOptions: {
-      external: ['@tanstack/table-core'],
+      external: [/^@tanstack\/table-core(\/|$)/],
+      output: {
+        minify: true,
+      },
     },
   },
 });

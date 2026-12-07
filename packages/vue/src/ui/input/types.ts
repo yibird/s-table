@@ -19,4 +19,10 @@ export interface InputProps {
   readonly?: boolean;
   /** 最大长度 */
   maxlength?: number;
+  /** 内部原生输入控件附加类名 */
+  inputClass?: string;
+  /** 清除按钮附加类名 */
+  clearClass?: string;
+  /** 清除按钮无障碍标签 */
+  clearLabel?: string;
 }

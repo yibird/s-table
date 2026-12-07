@@ -1,31 +1,23 @@
 @import './mixins.less';
 
-// 过滤下拉面板（Teleport 到 body，全局作用域）
+// 过滤下拉面板（外观表面复用 ui/popup 的 .s-popup-content）
 .s-table-filter-dropdown {
-  .s-popover-surface();
-  z-index: var(--s-z-index-dropdown);
-  min-width: 160px;
-  box-sizing: border-box;
-  color: var(--s-color-text);
+  min-width: 168px;
 
-  // 单选/多选共用同一个列表容器。
   &-menu {
     display: flex;
     flex-direction: column;
-    max-height: 280px;
-    margin-top: 8px;
+    gap: 2px;
+    max-height: 260px;
+    padding: 4px;
     overflow-y: auto;
-  }
-
-  // 内置 Checkbox/Radio 容器自带圆角，列表行铺满时不需要。
-  &-menu &-menu-item {
-    border-radius: 0;
   }
 
   &-menu-item {
     .s-menu-item();
+    box-sizing: border-box;
     width: 100%;
-    padding: 8px 12px;
+    padding: 6px 10px;
     font-size: 14px;
     line-height: 22px;
     color: var(--s-color-text);
@@ -39,114 +31,41 @@
     }
   }
 
-  // 内置 Radio 的容器样式在更后面导入，提高一级优先级确保选中态生效。
   &-menu &-menu-item-selected {
-    color: var(--s-primary-color);
+    color: var(--_s-primary-text);
     background-color: var(--s-color-bg-row-selected);
   }
 }
 
-// 搜索下拉面板（Teleport 到 body，全局作用域）
+// 搜索下拉面板（输入框直接复用 ui/input）
 .s-table-search-dropdown {
-  .s-popover-surface();
-  z-index: var(--s-z-index-dropdown);
-  width: 220px;
-  box-sizing: border-box;
-  color: var(--s-color-text);
+  width: 232px;
 
   &-content {
-    padding: 12px;
+    padding: 10px 12px;
   }
 }
 
-// 过滤 / 搜索面板共用的底部操作区。
+// 过滤 / 搜索面板共用底部操作区
 .s-table-filter-dropdown,
 .s-table-search-dropdown {
   &-footer {
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 12px;
-    border-top: 1px solid var(--s-color-border);
+    padding: 8px 10px;
+    border-top: 1px solid var(--s-color-border-secondary);
   }
 
-  // 内置 Button 承担外观，这里只让两个按钮等宽铺满。
   &-btn {
     flex: 1;
     min-width: 0;
   }
 }
 
-.s-table-search-input-wrapper {
-  position: relative;
-}
-
-.s-table-search-input-clearable {
-  padding-inline-end: 30px;
-}
-
-.s-table-search-clear {
-  position: absolute;
-  inset-inline-end: 4px;
-  top: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--s-radius-sm);
-  background: transparent;
-  color: var(--s-color-text-icon);
-  cursor: pointer;
-  transform: translateY(-50%);
-  transition:
-    color var(--s-duration-fast) var(--s-ease-out),
-    background-color var(--s-duration-fast) var(--s-ease-out);
-
-  &:hover {
-    color: var(--s-color-text);
-    background-color: var(--s-color-bg-hover);
-  }
-
-  &:focus-visible {
-    .s-focus-ring();
-  }
-}
-
-.s-table-search-input {
-  width: 100%;
-  padding: 4px 11px;
-  border: 1px solid var(--s-color-border-control);
-  border-radius: var(--s-radius-md);
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--s-color-text);
-  background-color: var(--s-color-bg-cell);
-  outline: none;
-  transition:
-    border-color var(--s-duration-fast) var(--s-ease-out),
-    box-shadow var(--s-duration-fast) var(--s-ease-out);
-  box-sizing: border-box;
-
-  &::placeholder {
-    color: var(--s-color-text-quaternary);
-  }
-
-  &:hover {
-    border-color: var(--s-primary-color);
-  }
-
-  &:focus {
-    border-color: var(--s-primary-color);
-    box-shadow: 0 0 0 var(--s-focus-ring-width)
-      color-mix(in srgb, var(--s-primary-color) 12%, transparent);
-  }
-}
-
-// 选择列下拉菜单
-.s-table-selection-dropdown {
+// 选择列下拉 & 表头通用菜单共用触发器（与排序 / 过滤 / 搜索统一 22×22 尺寸与色阶）
+.s-table-selection-dropdown,
+.s-table-header-menu {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
@@ -155,20 +74,22 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    // 选择列默认 62px，20px 可与 18px 复选框并排容纳。
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     padding: 0;
     margin: 0;
     border: none;
     border-radius: var(--s-radius-sm);
     background: transparent;
-    color: var(--s-color-text-tertiary);
+    color: var(--s-color-text-icon);
     cursor: pointer;
-    transition: color var(--s-duration-fast) var(--s-ease-out);
+    transition:
+      color var(--s-duration-fast) var(--s-ease-out),
+      background-color var(--s-duration-fast) var(--s-ease-out);
 
     &:hover {
       color: var(--s-color-text);
+      background-color: var(--s-color-bg-hover);
     }
 
     &:focus-visible {
@@ -176,26 +97,27 @@
     }
 
     &-open {
-      color: var(--s-primary-color);
-    }
-
-    svg {
-      transition: transform var(--s-duration-fast) var(--s-ease-out);
-    }
-
-    &-open svg {
-      transform: rotate(180deg);
+      color: var(--_s-primary-text);
     }
   }
 }
 
+.s-table-selection-dropdown-trigger {
+  // 箭头图标为 10px，18px 宽提供紧凑对称的 hover 胶囊，避免在 62px 选择列内贴近右边界。
+  width: 18px;
+
+  svg {
+    transition: transform var(--s-duration-fast) var(--s-ease-out);
+  }
+
+  &-open svg {
+    transform: rotate(180deg);
+  }
+}
+
 .s-table-selection-dropdown-menu {
-  .s-popover-surface();
-  z-index: var(--s-z-index-dropdown);
   min-width: 140px;
-  padding-block: 4px;
-  box-sizing: border-box;
-  color: var(--s-color-text);
+  padding: 4px;
 }
 
 .s-table-selection-dropdown-item {
@@ -207,7 +129,7 @@
   color: var(--s-color-text);
   font-size: 14px;
   line-height: 22px;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
 
   &:hover {
@@ -223,52 +145,13 @@
   }
 }
 
-// 表头通用菜单
-.s-table-header-menu {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-
-  &-trigger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    margin: 0;
-    border: none;
-    border-radius: var(--s-radius-sm);
-    background: transparent;
-    color: var(--s-color-text-tertiary);
-    cursor: pointer;
-    transition: color var(--s-duration-fast) var(--s-ease-out);
-
-    &:hover {
-      color: var(--s-color-text);
-    }
-
-    &:focus-visible {
-      .s-focus-ring();
-    }
-
-    &-open {
-      color: var(--s-primary-color);
-    }
-  }
-
-  &-popup {
-    .s-popover-surface();
-    z-index: var(--s-z-index-dropdown);
-    min-width: 140px;
-    box-sizing: border-box;
-    padding: 4px;
-    color: var(--s-color-text);
-  }
+.s-table-header-menu-popup {
+  min-width: 140px;
+  padding: 4px;
 }
 
 .s-table-selection-dropdown-divider {
   height: 1px;
   margin: 4px 0;
-  background-color: var(--s-color-border);
+  background-color: var(--s-color-border-secondary);
 }
