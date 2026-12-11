@@ -38,7 +38,9 @@ const onOrderChange = (payload: STableRowOrderChangeEvent<Employee>) => {
 
 <template>
   <div class="demo-shell">
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">{{ message }}</p>
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
+      {{ message }}
+    </p>
     <STable
       v-model:data-source="dataSource"
       :columns="columns"
@@ -56,7 +58,7 @@ const onOrderChange = (payload: STableRowOrderChangeEvent<Employee>) => {
             justify-content: center;
             width: 24px;
             height: 24px;
-            color: #999;
+            color: var(--s-color-text-tertiary);
             cursor: grab;
           "
         >

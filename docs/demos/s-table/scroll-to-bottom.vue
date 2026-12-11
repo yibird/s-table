@@ -80,7 +80,14 @@ const loadMore2 = async () => {
   <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
     <p style="margin: 0 0 12px; font-weight: 600">
       1. 滚动触底加载更多
-      <span style="margin-left: 12px; font-weight: 400; font-size: 13px; color: #888">
+      <span
+        style="
+          margin-left: 12px;
+          font-weight: 400;
+          font-size: 13px;
+          color: var(--s-color-text-tertiary);
+        "
+      >
         已加载 {{ data.length }} 条，共加载 {{ loadCount }} 次
       </span>
     </p>
@@ -94,13 +101,20 @@ const loadMore2 = async () => {
     >
       <template #scrollToBottom>
         <span v-if="loading">加载中...</span>
-        <span v-else-if="!hasMore" style="color: rgba(0, 0, 0, 0.25)">没有更多数据了</span>
+        <span v-else-if="!hasMore" style="color: var(--s-color-text-tertiary)">没有更多数据了</span>
       </template>
     </STable>
 
     <p style="margin: 24px 0 12px; font-weight: 600">
       2. 虚拟滚动 + 触底加载
-      <span style="margin-left: 12px; font-weight: 400; font-size: 13px; color: #888">
+      <span
+        style="
+          margin-left: 12px;
+          font-weight: 400;
+          font-size: 13px;
+          color: var(--s-color-text-tertiary);
+        "
+      >
         已加载 {{ data2.length }} 条，支持万级数据
       </span>
     </p>
@@ -116,8 +130,10 @@ const loadMore2 = async () => {
     >
       <template #scrollToBottom>
         <div style="display: flex; align-items: center; gap: 8px">
-          <span v-if="loading2" style="color: #1677ff">⟳ 加载中...</span>
-          <span v-else-if="!hasMore2" style="color: rgba(0, 0, 0, 0.25)">— 已加载全部数据 —</span>
+          <span v-if="loading2" style="color: var(--demo-primary-text)">⟳ 加载中...</span>
+          <span v-else-if="!hasMore2" style="color: var(--s-color-text-tertiary)"
+            >— 已加载全部数据 —</span
+          >
         </div>
       </template>
     </STable>

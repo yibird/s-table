@@ -58,7 +58,7 @@ const columns: STableColumn<Article>[] = [
 
 <template>
   <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
       `ellipsis` 只负责单行省略；原生 title 由 `customCell` / `customHeaderCell` 自行提供。
       `tooltip` 使用组件浮层，可自定义内容。
     </p>

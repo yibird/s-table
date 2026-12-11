@@ -63,17 +63,20 @@ test.describe('第二轮：分组与聚合', () => {
     await page.locator('html').evaluate((element) => element.classList.add('dark'));
     const scope = page.getByTestId('grouped-table');
     await expect(scope.locator('.s-table-row-grouped')).toHaveCount(3);
-    const styles = await scope
-      .locator('.s-table-row-grouped')
-      .first()
-      .evaluate((element) => {
-        const cell = element.querySelector<HTMLElement>('.s-table-cell');
-        if (!cell) throw new Error('分组行单元格不存在');
-        const style = getComputedStyle(cell);
-        return { color: style.color, background: style.backgroundColor };
-      });
-    expect(styles.color).toBe('rgba(255, 255, 255, 0.85)');
-    expect(styles.background).toBe('rgb(26, 26, 26)');
+    // 用 poll 重试：并行跑多个 spec 时暗色 token 的生效时机可能晚于首帧读取。
+    await expect
+      .poll(() =>
+        scope
+          .locator('.s-table-row-grouped')
+          .first()
+          .evaluate((element) => {
+            const cell = element.querySelector<HTMLElement>('.s-table-cell');
+            if (!cell) throw new Error('分组行单元格不存在');
+            const style = getComputedStyle(cell);
+            return { color: style.color, background: style.backgroundColor };
+          })
+      )
+      .toEqual({ color: 'rgba(255, 255, 255, 0.88)', background: 'rgb(26, 26, 26)' });
   });
 });
 
@@ -136,7 +139,8 @@ test.describe('第二轮：固定行', () => {
       };
     });
 
-    expect(initial.topBorderBottom).toBe('rgb(232, 232, 232)');
+    // 固定行边界使用控件描边色（比普通行网格线深两档），让「该行被固定」在视觉上可辨认。
+    expect(initial.topBorderBottom).toBe('rgb(217, 217, 217)');
     expect(initial.topShadow).toBe('none');
     expect(initial.prevBorderBottom).toBe('rgba(0, 0, 0, 0)');
     expect(initial.bottomShadow).toContain('0px -1px 0px');
@@ -165,7 +169,7 @@ test.describe('第二轮：固定行', () => {
     });
 
     expect(stacked.firstTopBorderBottom).toBe('rgb(240, 240, 240)');
-    expect(stacked.lastTopBorderBottom).toBe('rgb(232, 232, 232)');
+    expect(stacked.lastTopBorderBottom).toBe('rgb(217, 217, 217)');
     expect(stacked.firstBottomShadow).toContain('0px -1px 0px');
     expect(stacked.secondBottomShadow).not.toContain('0px -1px 0px');
   });
@@ -223,9 +227,10 @@ test.describe('第二轮：固定行滚动与菜单筛选', () => {
       JSON.stringify({ department: ['Design'] })
     );
 
-    // 单选菜单没有 footer，重新打开后 Escape 关闭。
+    // 单选模式底部只保留「重置」（没有「确定」），重新打开后 Escape 关闭。
     await trigger.click();
-    await expect(panel.locator('.s-table-filter-dropdown-footer')).toHaveCount(0);
+    await expect(panel.locator('.s-table-filter-dropdown-footer')).toHaveCount(1);
+    await expect(panel.locator('.s-table-filter-dropdown-btn-confirm')).toHaveCount(0);
     await panel.press('Escape');
     await expect(panel).toBeHidden();
   });

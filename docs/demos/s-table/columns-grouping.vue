@@ -56,7 +56,9 @@ const collapseAll = () => tableRef.value?.collapseAllGroups();
       <button type="button" @click="expandAll">全部展开</button>
       <button type="button" @click="collapseAll">全部折叠</button>
     </div>
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">{{ message }}</p>
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
+      {{ message }}
+    </p>
     <STable
       ref="tableRef"
       v-model:group-by="groupBy"
@@ -67,7 +69,7 @@ const collapseAll = () => tableRef.value?.collapseAllGroups();
     />
 
     <p style="margin: 24px 0 8px; font-weight: 600">自定义 groupRow</p>
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
       `#groupRow` 会替换整行内容，因此该表不再渲染金额聚合单元格。
     </p>
     <STable
@@ -88,13 +90,18 @@ const collapseAll = () => tableRef.value?.collapseAllGroups();
         >
           <button
             type="button"
-            style="border: 0; background: transparent; cursor: pointer; color: #1677ff"
+            style="
+              border: 0;
+              background: transparent;
+              cursor: pointer;
+              color: var(--demo-primary-strong);
+            "
             @click="toggle"
           >
             {{ expanded ? '▾' : '▸' }}
           </button>
           <strong>{{ String(groupValue) }}</strong>
-          <span style="color: #888; font-size: 12px">{{ count }} 条</span>
+          <span style="color: var(--s-color-text-tertiary); font-size: 12px">{{ count }} 条</span>
         </span>
       </template>
     </STable>
@@ -104,7 +111,7 @@ const collapseAll = () => tableRef.value?.collapseAllGroups();
 <style scoped>
 .demo-shell {
   padding: 16px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--s-color-border);
   border-radius: 12px;
 }
 
@@ -117,9 +124,9 @@ const collapseAll = () => tableRef.value?.collapseAllGroups();
 
 .demo-toolbar button {
   padding: 4px 12px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--s-color-border-control);
   border-radius: 4px;
-  background: #fff;
+  background: var(--s-color-bg-cell);
   cursor: pointer;
 }
 </style>

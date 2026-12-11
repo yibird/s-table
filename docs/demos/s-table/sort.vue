@@ -138,7 +138,7 @@ const sortPagination = ref<STablePaginationProps>({
 <template>
   <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px; margin-bottom: 24px">
     <p style="margin: 0 0 12px; font-weight: 600">1. 基础排序</p>
-    <p style="margin: 0 0 12px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 12px; font-size: 13px; color: var(--s-color-text-secondary)">
       点击表头排序：ID（数字）、姓名（中文拼音）、年龄（数字）、薪资（数字）
     </p>
     <STable :columns="basicColumns" :data-source="dataSource" style="height: 380px" />
@@ -146,7 +146,7 @@ const sortPagination = ref<STablePaginationProps>({
 
   <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px; margin-bottom: 24px">
     <p style="margin: 0 0 12px; font-weight: 600">2. 默认排序 & 自定义排序方向</p>
-    <p style="margin: 0 0 12px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 12px; font-size: 13px; color: var(--s-color-text-secondary)">
       年龄列默认升序排列；薪资列仅支持升序（点击后直接回到无序）
     </p>
     <STable :columns="advancedColumns" :data-source="dataSource" style="height: 380px" />
@@ -154,7 +154,7 @@ const sortPagination = ref<STablePaginationProps>({
 
   <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
     <p style="margin: 0 0 12px; font-weight: 600">3. 排序 + 分页联动</p>
-    <p style="margin: 0 0 12px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 12px; font-size: 13px; color: var(--s-color-text-secondary)">
       50 条数据，排序在当前页数据范围内生效
     </p>
     <STable

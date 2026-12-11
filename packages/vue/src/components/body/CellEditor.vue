@@ -114,8 +114,8 @@ const focusHostCell = () => {
   nextTick(() => hostCell?.focus());
 };
 
-const handleEnter = (event: KeyboardEvent) => {
-  const direction: BodyEditorNavigateDirection = event.shiftKey ? 'up' : 'down';
+/** 提交后按方向把焦点交还宿主单元格（或交由表格层的跨格导航）。 */
+const commitThenNavigate = (direction: BodyEditorNavigateDirection) => {
   const hostCell = wrapperRef.value?.closest<HTMLElement>('td[tabindex]');
   commit()
     .then((committed) => {
@@ -126,22 +126,45 @@ const handleEnter = (event: KeyboardEvent) => {
         nextTick(() => hostCell?.focus());
       }
     })
-    .catch(() => false);
+    .catch((error) => {
+      // 提交异常（校验抛错、业务 onCommit 抛错）不能静默吞掉，否则用户只看到「按了没反应」。
+      if (import.meta.env?.DEV) console.error('[STable] 提交单元格编辑失败：', error);
+      return false;
+    });
+};
+
+const handleEnter = (event: KeyboardEvent) => {
+  commitThenNavigate(event.shiftKey ? 'up' : 'down');
+};
+
+/** 行编辑（整行进入编辑态）时同一行会同时挂载多个编辑器。 */
+const resolveRowEditors = (): HTMLElement[] => {
+  const row = wrapperRef.value?.closest('tr');
+  if (!row) return [];
+  return Array.from(
+    row.querySelectorAll<HTMLElement>(
+      '.s-table-cell-editor-wrap input, .s-table-cell-editor-wrap textarea, .s-table-cell-editor-wrap select, .s-table-cell-editor-wrap [contenteditable="true"]'
+    )
+  ).filter((element) => !(element as HTMLInputElement).disabled);
 };
 
 const handleTab = (event: KeyboardEvent) => {
-  const direction: BodyEditorNavigateDirection = event.shiftKey ? 'prev-editable' : 'next-editable';
-  const hostCell = wrapperRef.value?.closest<HTMLElement>('td[tabindex]');
-  commit()
-    .then((committed) => {
-      if (!committed) return;
-      if (props.onNavigateAfterCommit) {
-        props.onNavigateAfterCommit(props.rowIndex, props.columnId, direction);
-      } else {
-        nextTick(() => hostCell?.focus());
-      }
-    })
-    .catch(() => false);
+  // 行编辑下 Tab / Shift+Tab 应在本行编辑器之间移动，而不是提交整行后销毁编辑器；
+  // 只有单编辑器（单元格编辑）才走「提交并横向移动」的电子表格语义。
+  // 例外：`commitOnBlur` 为真时失焦即提交，移动焦点会先把整行提交掉，此时保持原语义。
+  const rowEditors = props.commitOnBlur ? [] : resolveRowEditors();
+  if (rowEditors.length > 1) {
+    const active = wrapperRef.value?.ownerDocument.activeElement as HTMLElement | null;
+    const index = active ? rowEditors.indexOf(active) : -1;
+    const next = rowEditors[index + (event.shiftKey ? -1 : 1)];
+    if (index >= 0 && next) {
+      next.focus();
+      const selectable = next as HTMLInputElement;
+      if (typeof selectable.select === 'function') selectable.select();
+      return;
+    }
+  }
+  commitThenNavigate(event.shiftKey ? 'prev-editable' : 'next-editable');
 };
 
 const cancelAndFocus = () => {

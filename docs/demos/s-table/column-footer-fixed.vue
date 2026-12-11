@@ -44,7 +44,7 @@ const columns: STableColumn<Sale>[] = [
 
 <template>
   <div class="demo-shell">
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
       列定义上的 `footer` 渲染为 &lt;tfoot&gt; 汇总行；开启 `summaryFixed` 后固定在滚动容器底部。
     </p>
     <STable

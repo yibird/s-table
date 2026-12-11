@@ -25,7 +25,7 @@ const handleAction = (action: string, row: Employee | null, close: () => void) =
 <template>
   <div style="padding: 16px; border: 1px dashed var(--vp-c-divider, #d9d9d9); border-radius: 12px">
     <p style="margin: 0 0 12px; font-weight: 600">右键菜单示例（在表格行上右键试试）</p>
-    <p v-if="message" style="margin: 0 0 12px; color: var(--s-primary-color, #1677ff)">
+    <p v-if="message" style="margin: 0 0 12px; color: var(--demo-primary-text)">
       {{ message }}
     </p>
     <STable :columns="columns" :data-source="dataSource" style="height: 400px">

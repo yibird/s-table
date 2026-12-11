@@ -22,12 +22,12 @@
     @mouseout="handleBodyMouseout"
     @mouseover.capture="handleTooltipOver"
     @mouseout.capture="handleTooltipOut"
-    @focusin.capture="handleTooltipOver"
+    @focusin.capture="handleBodyFocusIn"
     @focusout.capture="handleTooltipOut"
     @dblclick="handleBodyDblclick"
     @keydown="handleBodyKeydown"
   >
-    <tr v-if="rows.length === 0" class="s-table-empty-row">
+    <tr v-if="showEmptyRow" class="s-table-empty-row">
       <td :colspan="colSpan" class="s-table-cell s-table-empty-cell">
         <Empty>
           <slot name="empty" />
@@ -35,12 +35,13 @@
       </td>
     </tr>
     <tr
-      v-if="virtualApi?.enabled && rows.length > 0"
+      v-if="virtualApi?.enabled && rows.length > 0 && hasVisibleColumns"
       class="s-table-virtual-track"
       aria-hidden="true"
       :style="{ height: virtualApi.domTotalHeight + 'px' }"
     />
-    <template v-for="item in renderItems" :key="item.slotKey">
+    <template v-if="hasVisibleColumns">
+      <template v-for="item in renderItems" :key="item.slotKey">
       <tr
         :ref="item.ref"
         :role="virtualApi?.enabled ? 'row' : undefined"
@@ -179,6 +180,7 @@
           />
         </td>
       </tr>
+      </template>
     </template>
     <Tooltip
       :open="tooltipOpen"
@@ -360,6 +362,15 @@ watch(
 
 const lastVisibleColumnId = computed(() => props.visibleColumnIds.at(-1));
 
+/**
+ * 没有任何可见列时（`columns: []`、列全部 `hidden`、或列可见性切换到空），
+ * 每个 `<tr>` 都没有 `<td>`，整张表会塌缩成 2px 高的边框线：数据行存在但完全不可见，
+ * 用户看到的是「表格消失了」而不是「没有可显示的列」。
+ * 此时按空态渲染，让表格保持可感知的高度与明确的状态提示。
+ */
+const hasVisibleColumns = computed(() => props.visibleColumnIds.length > 0);
+const showEmptyRow = computed(() => props.rows.length === 0 || !hasVisibleColumns.value);
+
 const { getFixedClassName, getFixedStyle } = createFixedColumnStyleAccessors(
   tablePresentationContext.fixedColumnStyles,
   'body'
@@ -411,6 +422,7 @@ const {
   handleBodyContextmenu,
   handleBodyDblclick,
   handleBodyDragover,
+  handleBodyFocusin,
   handleBodyKeydown,
   handleBodyMousedown,
   handleBodyMouseout,
@@ -425,6 +437,7 @@ const {
   consumeDragClick: consumeRowDragClick,
   onCellRangeMousedown: bodyContext.onCellRangeMousedown,
   onCellRangeMouseenter: bodyContext.onCellRangeMouseenter,
+  onCellRangeFocus: bodyContext.onCellRangeFocus,
   onCellRangeContextMenu: bodyContext.onCellRangeContextMenu,
   onCellRangeSelectAll: bodyContext.onCellRangeSelectAll,
   onCellRangeMove: bodyContext.onCellRangeMove,
@@ -487,6 +500,12 @@ const getEditorType = (columnId: string) => getRawColumn(columnId)?.editor ?? 't
 const handleBodyMousedownCapture = (event: MouseEvent) => {
   rememberRowDragOrigin(event);
   handleBodyMousedown(event);
+};
+
+/** focusin 需要同时驱动框选锚点收敛与省略号 Tooltip 展示，合并为单一路由。 */
+const handleBodyFocusIn = (event: FocusEvent) => {
+  handleBodyFocusin(event);
+  handleTooltipOver(event);
 };
 
 const isEllipsisColumn = (columnId: string) => Boolean(getRawColumn(columnId)?.ellipsis);

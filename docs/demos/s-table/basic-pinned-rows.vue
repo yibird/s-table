@@ -41,7 +41,7 @@ const unpinAll = () => {
       <button type="button" @click="pinTop">固定第 5 行到顶部</button>
       <button type="button" @click="pinBottom">固定第 8 行到底部</button>
       <button type="button" @click="unpinAll">取消全部固定</button>
-      <span style="color: #666; font-size: 13px">{{ pinnedSummary }}</span>
+      <span style="color: var(--s-color-text-secondary); font-size: 13px">{{ pinnedSummary }}</span>
     </div>
     <STable
       ref="tableRef"
@@ -58,7 +58,7 @@ const unpinAll = () => {
 <style scoped>
 .demo-shell {
   padding: 16px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--s-color-border);
   border-radius: 12px;
 }
 
@@ -72,9 +72,9 @@ const unpinAll = () => {
 
 .demo-toolbar button {
   padding: 4px 12px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--s-color-border-control);
   border-radius: 4px;
-  background: #fff;
+  background: var(--s-color-bg-cell);
   cursor: pointer;
 }
 </style>

@@ -56,15 +56,19 @@ test.describe('选择与展开', () => {
       };
     });
     expect(selectionStyles).toEqual({
-      background: 'rgb(20, 20, 20)',
-      color: 'rgba(255, 255, 255, 0.85)',
-      divider: 'rgb(48, 48, 48)',
+      background: 'rgb(31, 31, 31)',
+      color: 'rgba(255, 255, 255, 0.88)',
+      divider: 'rgb(38, 38, 38)',
     });
     await page.keyboard.press('Escape');
 
     const contextTable = page.getByTestId('range-context-table');
-    await contextTable.locator('.s-table-row[data-row-key="3"]').click({ button: 'right' });
+    const contextRow = contextTable.locator('.s-table-row[data-row-key="3"]');
+    // 并行跑多个 spec 时首次渲染更慢，先等行可交互再右键，避免右键落在空表体上。
+    await expect(contextRow).toBeVisible();
+    await contextRow.click({ button: 'right' });
     const contextMenu = page.locator('.s-table-context-menu-inner');
+    await expect(contextMenu).toBeVisible();
     const contextStyles = await contextMenu.evaluate((element) => {
       const item = element.querySelector('.s-table-context-menu-item');
       if (!item) throw new Error('右键菜单项不存在');
@@ -75,9 +79,9 @@ test.describe('选择与展开', () => {
       };
     });
     expect(contextStyles).toEqual({
-      background: 'rgb(20, 20, 20)',
-      inheritedColor: 'rgba(255, 255, 255, 0.85)',
-      itemColor: 'rgba(255, 255, 255, 0.85)',
+      background: 'rgb(31, 31, 31)',
+      inheritedColor: 'rgba(255, 255, 255, 0.88)',
+      itemColor: 'rgba(255, 255, 255, 0.88)',
     });
   });
 
@@ -657,25 +661,32 @@ test.describe('拖拽与列宽', () => {
     const nameHeader = scope.locator('th[data-column-id="name"]');
     const scoreHeader = scope.locator('th[data-column-id="score"]');
 
+    // FLIP 走 Web Animations API（合成线程播放 transform），不会派发 transitionrun；
+    // 这里在页面侧给被动画的元素打标记，用来断言「确实播放了位移动画」。
+    await page.evaluate(() => {
+      const prototype = Element.prototype as Element & {
+        animate: typeof Element.prototype.animate;
+      };
+      if (prototype.animate.name === 'flipRecordingAnimate') return;
+      const original = prototype.animate;
+      const recording = function (this: Element, ...args: Parameters<typeof original>) {
+        this.setAttribute('data-flip-animated', 'true');
+        return original.apply(this, args);
+      };
+      Object.defineProperty(recording, 'name', { value: 'flipRecordingAnimate' });
+      prototype.animate = recording as typeof original;
+    });
+
     await nameHeader.dispatchEvent('dragstart', { dataTransfer });
     await scoreHeader.dispatchEvent('dragover', { dataTransfer });
     await expect(nameHeader).toHaveClass(/s-table-header-cell-drag-source/);
-    await expect(page.locator('.s-table-header-cell-drag-preview')).toHaveCount(0);
+    // 原生拖拽影像会被浏览器强制叠加透明度，实现改为「隐藏原生影像 + 跟随指针的不透明浮层」，
+    // 因此拖拽期间应恰好存在一个列拖拽预览节点。
+    await expect(page.locator('.s-table-header-cell-drag-preview')).toHaveCount(1);
     await expect.poll(() => nameHeader.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
 
-    await nameHeader.evaluate((element) => {
-      element.addEventListener(
-        'transitionrun',
-        (event) => {
-          if ((event as TransitionEvent).propertyName === 'transform') {
-            element.setAttribute('data-transform-transition-started', 'true');
-          }
-        },
-        { once: true }
-      );
-    });
     await scoreHeader.dispatchEvent('drop', { dataTransfer });
-    await expect(nameHeader).toHaveAttribute('data-transform-transition-started', 'true');
+    await expect(nameHeader).toHaveAttribute('data-flip-animated', 'true');
 
     const rowSource = scope.locator('.s-table-row[data-row-key="1"] .s-table-drag-handle');
     const rowTarget = scope.locator('.s-table-row[data-row-key="3"]');
@@ -694,22 +705,8 @@ test.describe('拖拽与列宽', () => {
       )
       .toBe('none');
 
-    await sourceRow.evaluate((element) => {
-      element.addEventListener(
-        'transitionrun',
-        (event) => {
-          if ((event as TransitionEvent).propertyName === 'transform') {
-            element.setAttribute('data-transform-transition-started', 'true');
-          }
-        },
-        { once: true }
-      );
-    });
     await rowTarget.dispatchEvent('drop', { dataTransfer: rowDataTransfer });
-    await expect(rowSource.locator('xpath=ancestor::tr')).toHaveAttribute(
-      'data-transform-transition-started',
-      'true'
-    );
+    await expect(sourceRow).toHaveAttribute('data-flip-animated', 'true');
   });
 
   test('拖拽句柄在句柄列内水平与垂直居中', async ({ page }) => {

@@ -196,35 +196,42 @@ interface PageItem {
 const pageList = computed<PageItem[]>(() => {
   const total = totalPages.value;
   const cur = props.current;
-  const pages: PageItem[] = [];
-  const fullThreshold = props.showLessItems ? 5 : 7;
+  // 槽位预算：`showLessItems` 更紧凑（5），默认 7。首/末页与当前页始终在预算内。
+  const maxSlots = props.showLessItems ? 5 : 7;
 
-  if (total <= fullThreshold) {
-    for (let i = 1; i <= total; i++) {
-      pages.push({ key: `page-${i}`, type: 'page', page: i });
-    }
-    return pages;
+  if (total <= maxSlots) {
+    return Array.from({ length: total }, (_, index) => ({
+      key: `page-${index + 1}`,
+      type: 'page' as const,
+      page: index + 1,
+    }));
   }
 
-  // 始终显示第一页
-  pages.push({ key: 'page-1', type: 'page', page: 1 });
+  // 在 [2, total-1] 上放置一个包含当前页的连续窗口。窗口越大越好，但
+  // 「首 + 末 + 两侧省略号 + 窗口」的总槽位不得超过预算，否则 showLessItems 反而会
+  // 渲染出比默认模式更多的按钮（旧实现固定 cur-1..cur+1，最小也有 6~7 个槽位）。
+  let size = maxSlots - 2;
+  let start = 2;
+  let end = 2;
+  for (; size >= 1; size--) {
+    // 以当前页为中心，靠近边界时整体贴边，避免窗口越界后再裁剪出偏心的结果。
+    const centered = cur - Math.floor((size - 1) / 2);
+    start = Math.max(2, Math.min(centered, total - size));
+    end = start + size - 1;
+    const slots = 2 + (start > 2 ? 1 : 0) + (end < total - 1 ? 1 : 0) + size;
+    if (slots <= maxSlots) break;
+  }
 
-  if (cur > 3) {
+  const pages: PageItem[] = [{ key: 'page-1', type: 'page', page: 1 }];
+  if (start > 2) {
     pages.push({ key: 'jump-prev', type: 'jump-prev' });
   }
-
-  const start = Math.max(2, cur - 1);
-  const end = Math.min(total - 1, cur + 1);
-
   for (let i = start; i <= end; i++) {
     pages.push({ key: `page-${i}`, type: 'page', page: i });
   }
-
-  if (cur < total - 2) {
+  if (end < total - 1) {
     pages.push({ key: 'jump-next', type: 'jump-next' });
   }
-
-  // 始终显示最后一页
   pages.push({ key: `page-${total}`, type: 'page', page: total });
 
   return pages;

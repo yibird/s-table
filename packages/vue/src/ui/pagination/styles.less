@@ -208,10 +208,11 @@
   }
 
   // ── 辅助区域 ──
+  // 间距统一由根节点 gap 提供；此处不再叠加 margin，避免「页码之间 8px、页码与
+  // 每页条数 / 快速跳转之间 16px」的疏密不一致。
   .s-pagination-total-text {
     color: var(--s-color-text-secondary);
     font-variant-numeric: tabular-nums;
-    margin-inline-end: 8px;
     white-space: nowrap;
   }
 
@@ -221,14 +222,12 @@
     width: auto;
     min-width: 104px;
     flex: 0 0 auto;
-    margin-inline-start: 8px;
   }
 
   .s-pagination-quick-jumper {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin-inline-start: 8px;
     color: var(--s-color-text);
     white-space: nowrap;
 
@@ -270,16 +269,13 @@
 
   // ── 紧凑模式 ──
   &-compact {
+    gap: 4px;
+
     .s-pagination-item {
       min-width: var(--s-control-height-sm);
       height: var(--s-control-height-sm);
       line-height: 22px;
       font-size: 12px;
-      margin-inline-end: 4px;
-    }
-
-    .s-pagination-total-text {
-      margin-inline-end: 4px;
     }
   }
 }

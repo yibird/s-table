@@ -46,7 +46,7 @@ const goBottom = () => {
       <button type="button" @click="goColumn">横向滚动到地址列</button>
       <button type="button" @click="goTop">回到顶部</button>
       <button type="button" @click="goBottom">滚到底部</button>
-      <span style="color: #666; font-size: 13px">
+      <span style="color: var(--s-color-text-secondary); font-size: 13px">
         scrollLeft={{ Math.round(position.left) }} / scrollTop={{ Math.round(position.top) }}
       </span>
     </div>
@@ -64,7 +64,7 @@ const goBottom = () => {
 <style scoped>
 .demo-shell {
   padding: 16px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--s-color-border);
   border-radius: 12px;
 }
 
@@ -78,9 +78,9 @@ const goBottom = () => {
 
 .demo-toolbar button {
   padding: 4px 12px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--s-color-border-control);
   border-radius: 4px;
-  background: #fff;
+  background: var(--s-color-bg-cell);
   cursor: pointer;
 }
 </style>

@@ -98,7 +98,9 @@ const handleExportExcel = async () => {
       <button type="button" class="demo-button" @click="handleExportSelected">导出选中行</button>
       <button type="button" class="demo-button" @click="handleExportExcel">Excel 适配器导出</button>
     </div>
-    <p v-if="lastFile" style="margin: 0 0 12px; color: #666">{{ lastFile }}</p>
+    <p v-if="lastFile" style="margin: 0 0 12px; color: var(--s-color-text-secondary)">
+      {{ lastFile }}
+    </p>
     <STable
       ref="tableRef"
       :columns="columns"

@@ -68,9 +68,9 @@ const footerColumns: STableColumn<UserRecord>[] = [...columns];
 </script>
 
 <template>
-  <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
+  <div style="padding: 16px; border: 1px dashed var(--s-color-border); border-radius: 12px">
     <p style="margin: 0 0 12px; font-weight: 600">1. 基础汇总行</p>
-    <p style="margin: 0 0 8px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 8px; font-size: 13px; color: var(--s-color-text-secondary)">
       通过 <code>#summary</code> 插槽渲染 <code>&lt;tfoot&gt;</code> 汇总行，使用
       <code>SummaryRow</code> + <code>SummaryCell</code> 构建布局。
     </p>
@@ -87,7 +87,7 @@ const footerColumns: STableColumn<UserRecord>[] = [...columns];
     </STable>
 
     <p style="margin: 32px 0 12px; font-weight: 600">2. 多行汇总 + colSpan</p>
-    <p style="margin: 0 0 8px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 8px; font-size: 13px; color: var(--s-color-text-secondary)">
       使用多行 <code>SummaryRow</code> 和 <code>colSpan</code> 实现跨列合并。
     </p>
     <STable :columns="columns" :data-source="dataSource" row-key="id" bordered>
@@ -116,7 +116,7 @@ const footerColumns: STableColumn<UserRecord>[] = [...columns];
     </STable>
 
     <p style="margin: 32px 0 12px; font-weight: 600">3. 固定列 + 汇总</p>
-    <p style="margin: 0 0 8px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 8px; font-size: 13px; color: var(--s-color-text-secondary)">
       汇总行中的单元格支持固定列的 sticky 定位，滚动时保持可见。
     </p>
     <STable :columns="fixedColumns" :data-source="dataSource" row-key="id" bordered>
@@ -132,7 +132,7 @@ const footerColumns: STableColumn<UserRecord>[] = [...columns];
     </STable>
 
     <p style="margin: 32px 0 12px; font-weight: 600">4. Summary + Footer 同时使用</p>
-    <p style="margin: 0 0 8px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 8px; font-size: 13px; color: var(--s-color-text-secondary)">
       <code>#summary</code>（tfoot 汇总行）和
       <code>#footer</code>（通用内容区）可以同时存在，各负其责。
     </p>
@@ -155,7 +155,7 @@ const footerColumns: STableColumn<UserRecord>[] = [...columns];
             font-size: 13px;
           "
         >
-          <span style="color: rgba(0, 0, 0, 0.45)">数据更新时间：2026-07-01</span>
+          <span style="color: var(--s-color-text-tertiary)">数据更新时间：2026-07-01</span>
           <span
             >共 <strong>{{ dataSource.length }}</strong> 条记录</span
           >

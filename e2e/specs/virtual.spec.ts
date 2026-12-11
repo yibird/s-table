@@ -15,7 +15,7 @@ test.describe('大数据虚拟滚动', () => {
     expect(rowCount).toBeLessThan(40);
     await expect(renderedRows(scope).first()).toHaveAttribute('data-row-key', '1');
     await expect(scope.locator('.s-table-pagination-wrapper')).toHaveCount(0);
-    await expect(scope.locator('.s-table-virtual-spacer-cell')).toHaveCount(1);
+    await expect(scope.locator('tbody .s-table-virtual-track')).toHaveCount(1);
   });
 
   test('纵向虚拟化保留分页并渲染当前页行模型', async ({ page }) => {
@@ -25,7 +25,7 @@ test.describe('大数据虚拟滚动', () => {
 
     await expect(rows.first()).toHaveAttribute('data-row-key', '21');
     await expect(pagination.locator('.s-pagination-item-active')).toHaveText('2');
-    await expect(scope.locator('.s-table-virtual-spacer-cell')).toBeAttached();
+    await expect(scope.locator('tbody .s-table-virtual-track')).toBeAttached();
 
     await pagination.locator('.s-pagination-next').click();
 

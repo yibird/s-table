@@ -55,7 +55,9 @@ const exportRows = (source: 'all' | 'currentPage') => {
       <button type="button" @click="exportRows('currentPage')">导出当前页 JSON</button>
       <button type="button" @click="exportRows('all')">导出全部 JSON</button>
     </div>
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">{{ message }}</p>
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
+      {{ message }}
+    </p>
     <STable
       ref="tableRef"
       :columns="columns"

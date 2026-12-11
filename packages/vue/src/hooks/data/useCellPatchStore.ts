@@ -52,8 +52,19 @@ export const useCellPatchStore = <TData extends RowData>({
     bumpVersion();
   });
 
-  /** 建立对 storeVersion 的响应式追踪并返回底层补丁 Map。 */
-  const trackEntries = () => (storeVersion.value >= 0 ? entries : entries);
+  /**
+   * 触碰补丁版本号以建立响应式依赖。
+   *
+   * 补丁存放在普通 Map 中（O(1) 查询、不触发深层代理），响应式失效完全依赖版本号：
+   * 渲染函数 / computed 只要读到它，补丁写入或清空时就会重新求值。
+   */
+  const trackStoreVersion = () => storeVersion.value;
+
+  /** 建立响应式追踪后返回底层补丁 Map。 */
+  const trackEntries = () => {
+    trackStoreVersion();
+    return entries;
+  };
 
   const getRowEntry = (rowId: string): CellPatchRowEntry<TData> | undefined => {
     if (!hasAnyPatches.value) return undefined;

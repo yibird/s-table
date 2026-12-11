@@ -59,6 +59,8 @@ test.describe('性能基线', () => {
 
   test('反复挂载/卸载不产生堆泄漏', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', '堆测量需要 CDP HeapProfiler。');
+    // 35 轮「挂载 200 行虚拟表 + 强制 GC 采样」在慢机上会超过默认 30s，放宽超时以免误报泄漏。
+    test.setTimeout(120_000);
 
     await openFixture(page, 'leak');
     const toggle = page.getByTestId('toggle-table');

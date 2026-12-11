@@ -77,7 +77,7 @@ const exportWorkbook = () => {
       <button type="button" @click="previewWorkbook">查看工作簿结构</button>
       <button type="button" @click="exportWorkbook">导出工作簿 JSON</button>
     </div>
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
       {{ message || '示例使用 getAllData / getCurrentPageData 组装多 Sheet 工作簿。' }}
     </p>
     <STable

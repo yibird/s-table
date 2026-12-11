@@ -1,5 +1,12 @@
 @import './variable.less';
 
+// 加载期间隐藏空态：数据尚未到达时，「暂无数据」文案与 spinner 同时出现是自相矛盾的——
+// 用户会读成「已经加载完成且没有数据」，而实际上结果还没回来。
+// 用 visibility 而非 display，保留占位高度，加载结束时空态不会引发表格高度跳变。
+.@{prefix}:has(> .@{prefix}-loading) .@{prefix}-empty {
+  visibility: hidden;
+}
+
 .@{prefix}-loading {
   position: absolute;
   inset: 0;
@@ -89,6 +96,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  // 遮罩入场与指示器脉冲都属于装饰性动效：用户要求减少动态效果时必须完全静止，
+  // 否则遮罩淡入仍会触发视觉闪烁，也让「减少动态」偏好在加载态下失效。
+  .@{prefix}-loading {
+    animation: none;
+  }
+
   .@{prefix}-loading-dot::after {
     animation: none;
     opacity: 0.8;

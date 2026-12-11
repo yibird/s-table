@@ -17,7 +17,7 @@ const currentPage = shallowRef(2);
 <template>
   <div class="demo-shell">
     <p style="margin: 0 0 8px; font-weight: 600">1. simple + hideOnSinglePage</p>
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
       简洁分页只保留上一页 / 下一页；数据只有一页时自动隐藏分页器。
     </p>
     <STable
@@ -35,7 +35,7 @@ const currentPage = shallowRef(2);
     />
 
     <p style="margin: 24px 0 8px; font-weight: 600">2. 多位置 + 受控分页</p>
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
       顶部右侧和底部居中各渲染一个分页器，共享受控页码并显示数据总量。
     </p>
     <STable

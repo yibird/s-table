@@ -1,5 +1,5 @@
 import { expect, openFixture, test } from '../support/test';
-import { publicRowKeys, renderedRows } from '../support/table';
+import { normalizeColor, publicRowKeys, renderedRows } from '../support/table';
 
 test.beforeEach(async ({ page }) => {
   await openFixture(page, 'core');
@@ -166,14 +166,14 @@ test.describe('核心数据管道', () => {
       };
     });
     expect(filterStyles).toEqual({
-      panelBackground: 'rgb(20, 20, 20)',
+      panelBackground: 'rgb(31, 31, 31)',
       resetBackground: 'rgb(20, 20, 20)',
       resetBorder: 'rgb(66, 66, 66)',
-      resetColor: 'rgba(255, 255, 255, 0.85)',
+      resetColor: 'rgba(255, 255, 255, 0.88)',
       confirmBackground: 'rgb(22, 104, 220)',
       checkboxBackground: 'rgb(20, 20, 20)',
       checkboxBorder: 'rgb(66, 66, 66)',
-      footerBorder: 'rgb(48, 48, 48)',
+      footerBorder: 'rgb(38, 38, 38)',
     });
 
     await filterDropdown.locator('.s-table-filter-dropdown-btn-reset').click();
@@ -195,12 +195,13 @@ test.describe('核心数据管道', () => {
       };
     });
     expect(searchStyles).toEqual({
-      panelBackground: 'rgb(20, 20, 20)',
-      inputBackground: 'rgb(20, 20, 20)',
-      inputColor: 'rgba(255, 255, 255, 0.85)',
+      panelBackground: 'rgb(31, 31, 31)',
+      // 搜索框在浮层内改为透明底，避免在 elevated 表面上出现第二层色块。
+      inputBackground: 'rgba(0, 0, 0, 0)',
+      inputColor: 'rgba(255, 255, 255, 0.88)',
       resetBackground: 'rgb(20, 20, 20)',
       resetBorder: 'rgb(66, 66, 66)',
-      footerBorder: 'rgb(48, 48, 48)',
+      footerBorder: 'rgb(38, 38, 38)',
     });
   });
 });
@@ -211,20 +212,26 @@ test.describe('分页和动态状态', () => {
     const pagination = page.getByTestId('pagination-table').locator('.s-pagination');
 
     await expect
-      .poll(() =>
-        pagination.locator('.s-pagination-item-active').evaluate((element) => {
+      .poll(async () => {
+        const raw = await pagination.locator('.s-pagination-item-active').evaluate((element) => {
           const style = getComputedStyle(element);
           return {
             backgroundColor: style.backgroundColor,
             borderColor: style.borderColor,
             color: style.color,
           };
-        })
-      )
+        });
+        return {
+          backgroundColor: normalizeColor(raw.backgroundColor),
+          borderColor: normalizeColor(raw.borderColor),
+          color: normalizeColor(raw.color),
+        };
+      })
       .toEqual({
         backgroundColor: 'rgb(20, 20, 20)',
-        borderColor: 'rgb(22, 104, 220)',
-        color: 'rgb(22, 104, 220)',
+        // 暗色下 `--_s-primary-text` 是「主色 72% + 白」的高亮变体，保证在 #141414 上达到 AA。
+        borderColor: 'rgb(87, 146, 230)',
+        color: 'rgb(87, 146, 230)',
       });
 
     const inputStyles = await pagination
@@ -235,7 +242,7 @@ test.describe('分页和动态状态', () => {
       });
     expect(inputStyles).toEqual({
       backgroundColor: 'rgb(20, 20, 20)',
-      color: 'rgba(255, 255, 255, 0.85)',
+      color: 'rgba(255, 255, 255, 0.88)',
     });
 
     await pagination.locator('.s-select-selector').click();
@@ -248,8 +255,8 @@ test.describe('分页和动态状态', () => {
       };
     });
     expect(dropdownStyles).toEqual({
-      backgroundColor: 'rgb(20, 20, 20)',
-      optionColor: 'rgba(255, 255, 255, 0.85)',
+      backgroundColor: 'rgb(31, 31, 31)',
+      optionColor: 'rgba(255, 255, 255, 0.88)',
     });
   });
 
@@ -269,7 +276,7 @@ test.describe('分页和动态状态', () => {
     await expect(selectedOption).toHaveCSS('color', 'rgb(124, 58, 237)');
     const background = await selectedOption.evaluate((element) => {
       const expected = document.createElement('span');
-      expected.style.backgroundColor = 'color-mix(in srgb, rgb(124, 58, 237) 8%, transparent)';
+      expected.style.backgroundColor = 'color-mix(in srgb, rgb(124, 58, 237) 10%, transparent)';
       element.appendChild(expected);
       const colors = [
         getComputedStyle(element).backgroundColor,
@@ -314,7 +321,7 @@ test.describe('分页和动态状态', () => {
     const sizeDropdown = page.locator('.s-select-dropdown');
     await expect
       .poll(() => sizeDropdown.evaluate((element) => getComputedStyle(element).gap))
-      .toBe('4px');
+      .toBe('2px');
     await sizeDropdown.locator('.s-select-item-option', { hasText: '20 条/页' }).click();
     await expect(renderedRows(paginationTable)).toHaveCount(12);
     await expect(pagination.locator('.s-pagination-item-active')).toHaveText('2');
@@ -354,7 +361,7 @@ test.describe('分页和动态状态', () => {
       );
       await expect(state.locator('.s-table-loading')).toHaveCSS(
         'background-color',
-        theme === 'dark' ? 'rgba(20, 20, 20, 0.7)' : 'rgba(255, 255, 255, 0.72)'
+        theme === 'dark' ? 'rgba(20, 20, 20, 0.72)' : 'rgba(255, 255, 255, 0.72)'
       );
       await testInfo.attach(`loading-${theme}`, {
         body: await state.locator('.s-table').screenshot(),

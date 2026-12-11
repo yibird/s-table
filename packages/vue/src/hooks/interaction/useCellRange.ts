@@ -50,6 +50,14 @@ const isEditableCopyTarget = (target: EventTarget | null) =>
     )
   );
 
+/**
+ * 区间索引必须是非负整数。
+ * `NaN` / `Infinity` / 小数 / 负数在数组取值时同样得到 `undefined`，
+ * 这里提前拦截只是把「非法输入」显式化，避免 `Math.min` 把 `NaN` 扩散到整条计算链。
+ */
+const isRangeIndex = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
 /** `useCellRange` 的入参约束（内聚框选交互、多区间 API 与剪贴板复制）。 */
 export type UseSTableCellRangeOptions<TData extends RowData> = {
   table: STableInstance<TData>;
@@ -201,6 +209,53 @@ export const useCellRange = <TData extends RowData>({
     if (range) onSelectionEnd?.(range, collectRangeRecords(range));
   };
 
+  /** 行号列（SEQ）按下：以首个业务列为锚点列，焦点列固定为末个业务列，行由 Shift / 鼠标决定。 */
+  const selectRowHeaderRange = (
+    rowId: string,
+    businessSpan: { firstId: string; lastId: string },
+    event: MouseEvent
+  ) => {
+    const anchorRowId =
+      event.shiftKey && cellSelectionState.value.length > 0
+        ? cellSelectionState.value.at(-1)!.anchorRowId
+        : rowId;
+    const mode =
+      !event.shiftKey &&
+      (event.ctrlKey || event.metaKey) &&
+      cellRangeSelection.value?.multi !== false
+        ? 'include'
+        : 'replace';
+    rowHeaderAnchorRowId = anchorRowId;
+    table.selectCellRange(
+      {
+        anchorRowId,
+        anchorColumnId: businessSpan.firstId,
+        focusRowId: rowId,
+        focusColumnId: businessSpan.lastId,
+      },
+      { mode }
+    );
+  };
+
+  /**
+   * 绑定一次拖拽的结束监听，返回卸载函数。
+   * 窗口失焦时补发一次 `mouseup`，避免选区永久卡在拖拽态（鼠标在窗口外松开不会触发事件）。
+   */
+  const bindDragEndListeners = (contextDocument: Document) => {
+    const contextWindow = contextDocument.defaultView;
+    const handleMouseUp = () => finishDragging();
+    const handleWindowBlur = () => {
+      const MouseEventCtor = contextWindow?.MouseEvent ?? MouseEvent;
+      contextDocument.dispatchEvent(new MouseEventCtor('mouseup'));
+    };
+    contextDocument.addEventListener('mouseup', handleMouseUp, { once: true });
+    contextWindow?.addEventListener('blur', handleWindowBlur, { once: true });
+    return () => {
+      contextDocument.removeEventListener('mouseup', handleMouseUp);
+      contextWindow?.removeEventListener('blur', handleWindowBlur);
+    };
+  };
+
   const handleCellMouseDown = (rowId: string, columnId: string, event: MouseEvent) => {
     if (!isEnabled()) return;
     const isRowHeaderSeq = columnId === SEQ_COLUMN_ID;
@@ -209,31 +264,14 @@ export const useCellRange = <TData extends RowData>({
     if (isRowHeaderSeq ? !businessSpan : !cell?.getCanSelect()) return;
 
     removeInteractionListeners?.();
-    const contextDocument = getOwnerDocument(event.currentTarget as Node | null)!;
-    const contextWindow = contextDocument.defaultView;
+    const contextDocument = getOwnerDocument(event.currentTarget as Node | null);
+    // 事件目标已脱离文档时取不到所属 document，无法安全绑定拖拽结束监听；
+    // 直接放弃本次拖拽，避免后续访问 null 抛错并让选区卡在拖拽态。
+    if (!contextDocument) return;
 
     const before = cellRange.value;
     if (isRowHeaderSeq && businessSpan) {
-      const anchorRowId =
-        event.shiftKey && cellSelectionState.value.length > 0
-          ? cellSelectionState.value.at(-1)!.anchorRowId
-          : rowId;
-      const mode =
-        !event.shiftKey &&
-        (event.ctrlKey || event.metaKey) &&
-        cellRangeSelection.value?.multi !== false
-          ? 'include'
-          : 'replace';
-      rowHeaderAnchorRowId = anchorRowId;
-      table.selectCellRange(
-        {
-          anchorRowId,
-          anchorColumnId: businessSpan.firstId,
-          focusRowId: rowId,
-          focusColumnId: businessSpan.lastId,
-        },
-        { mode }
-      );
+      selectRowHeaderRange(rowId, businessSpan, event);
     } else if (cell) {
       rowHeaderAnchorRowId = null;
       cell.getSelectionStartHandler(contextDocument)(event);
@@ -242,17 +280,7 @@ export const useCellRange = <TData extends RowData>({
     isCellRangeDragging.value = true;
     emitIfRangeChanged(before);
 
-    const handleMouseUp = () => finishDragging();
-    const handleWindowBlur = () => {
-      const MouseEventCtor = contextWindow?.MouseEvent ?? MouseEvent;
-      contextDocument.dispatchEvent(new MouseEventCtor('mouseup'));
-    };
-    contextDocument.addEventListener('mouseup', handleMouseUp, { once: true });
-    contextWindow?.addEventListener('blur', handleWindowBlur, { once: true });
-    removeInteractionListeners = () => {
-      contextDocument.removeEventListener('mouseup', handleMouseUp);
-      contextWindow?.removeEventListener('blur', handleWindowBlur);
-    };
+    removeInteractionListeners = bindDragEndListeners(contextDocument);
   };
 
   const handleCellMouseEnter = (rowId: string, columnId: string, event?: MouseEvent) => {
@@ -283,6 +311,28 @@ export const useCellRange = <TData extends RowData>({
     if (!isEnabled()) return;
     const cell = getCell(rowId, columnId);
     if (!cell?.getCanSelect() || cell.getIsSelected()) return;
+    const before = cellRange.value;
+    table.selectCellRange({
+      anchorRowId: rowId,
+      anchorColumnId: columnId,
+      focusRowId: rowId,
+      focusColumnId: columnId,
+    });
+    if (dataSource) previousRowKeys ??= collectRowKeys();
+    emitIfRangeChanged(before);
+  };
+
+  /**
+   * DOM 焦点进入单元格时收敛框选锚点。
+   * 用于 Tab 进入表格、`focusCell` 之外的程序化 `focus()` 等「焦点先到、选区未动」的场景，
+   * 避免随后按方向键时以旧锚点为基准移动，出现焦点与高亮分叉。
+   */
+  const handleCellFocus = (rowId: string, columnId: string) => {
+    if (!isEnabled() || isCellRangeDragging.value) return;
+    const current = cellSelectionState.value.at(-1);
+    if (current && current.anchorRowId === rowId && current.anchorColumnId === columnId) return;
+    const cell = getCell(rowId, columnId);
+    if (!cell?.getCanSelect()) return;
     const before = cellRange.value;
     table.selectCellRange({
       anchorRowId: rowId,
@@ -328,6 +378,14 @@ export const useCellRange = <TData extends RowData>({
       clearCellRange();
       return true;
     }
+    if (
+      !isRangeIndex(range.startRow) ||
+      !isRangeIndex(range.endRow) ||
+      !isRangeIndex(range.startCol) ||
+      !isRangeIndex(range.endCol)
+    ) {
+      return false;
+    }
     const startRow = rows.value[Math.min(range.startRow, range.endRow)];
     const endRow = rows.value[Math.max(range.startRow, range.endRow)];
     const displayColumns = getDisplayColumns();
@@ -357,6 +415,8 @@ export const useCellRange = <TData extends RowData>({
       clearCellRange();
       return;
     }
+    // 非法索引原本就过滤不掉任何区间；显式拦截避免把 NaN 交给 TanStack updater。
+    if (!isRangeIndex(index)) return;
     table.setCellSelection((previous) => previous.filter((_, current) => current !== index));
   };
 
@@ -423,41 +483,39 @@ export const useCellRange = <TData extends RowData>({
   };
 
   // ==================== 框选菜单 / 弹出层共享上下文 ====================
+  type DisplayColumn = ReturnType<typeof getDisplayColumns>[number];
+  type CellValueResolver = (row: Row<TableFeatures, TData>, column: DisplayColumn) => unknown;
+
   const resolveRowRecord = (row: Row<TableFeatures, TData>) =>
     patchStore?.hasAnyPatches.value ? patchStore.resolveRecord(row.id, row.original) : row.original;
 
-  const buildCellRangeSnapshot = (
-    activeRange: STableCellRange,
-    ranges: STableCellRange[],
-    close: () => void
-  ): STableCellRangePopoverSlotContext<TData> => {
-    const startRow = Math.min(activeRange.startRow, activeRange.endRow);
-    const endRow = Math.max(activeRange.startRow, activeRange.endRow);
-    const startCol = Math.min(activeRange.startCol, activeRange.endCol);
-    const endCol = Math.max(activeRange.startCol, activeRange.endCol);
-
-    const displayColumns = getDisplayColumns();
-    const renderedRows = rows.value;
-    const hasPatches = Boolean(patchStore?.hasAnyPatches.value);
-
-    const resolveCellValue = (
-      row: Row<TableFeatures, TData>,
-      column: (typeof displayColumns)[number]
-    ) => {
+  /** 生成单元格取值解析器：patch store 中已提交的补丁优先于 TanStack 原始值。 */
+  const createCellValueResolver = (hasPatches: boolean): CellValueResolver => {
+    return (row, column) => {
       const patchEntry = hasPatches && patchStore ? patchStore.getRowEntry(row.id) : undefined;
       if (patchEntry && Object.prototype.hasOwnProperty.call(patchEntry.values, column.id)) {
         return patchEntry.values[column.id];
       }
       return getCachedCell(row, column).getValue();
     };
+  };
 
+  /**
+   * 遍历全部区间，收集去重后的可选单元格，以及涉及的行 / 列索引集合。
+   * 多个区间重叠时同一格只出现一次（按 `rowIndex:columnIndex` 去重）。
+   */
+  const collectRangeCells = (
+    ranges: readonly STableCellRange[],
+    renderedRows: readonly Row<TableFeatures, TData>[],
+    displayColumns: readonly DisplayColumn[],
+    resolveCellValue: CellValueResolver
+  ) => {
     const rowIndexSet = new Set<number>();
     const colIndexSet = new Set<number>();
     const seenCellKey = new Set<string>();
     const cells: STableCellRangeCell<TData>[] = [];
 
-    for (let i = 0; i < ranges.length; i++) {
-      const item = ranges[i]!;
+    for (const item of ranges) {
       const rMin = Math.min(item.startRow, item.endRow);
       const rMax = Math.max(item.startRow, item.endRow);
       const cMin = Math.min(item.startCol, item.endCol);
@@ -491,38 +549,90 @@ export const useCellRange = <TData extends RowData>({
         }
       }
     }
+    return { cells, rowIndexSet, colIndexSet };
+  };
 
+  /** 把索引集合还原为按显示顺序排列的行记录、业务列定义与列 ID。 */
+  const collectSelectedAxes = (
+    rowIndexSet: ReadonlySet<number>,
+    colIndexSet: ReadonlySet<number>,
+    renderedRows: readonly Row<TableFeatures, TData>[],
+    displayColumns: readonly DisplayColumn[]
+  ) => {
     const sortedRowIndices = Array.from(rowIndexSet).sort((a, b) => a - b);
     const sortedColIndices = Array.from(colIndexSet).sort((a, b) => a - b);
 
-    const selectedRows: TData[] = [];
-    for (let i = 0; i < sortedRowIndices.length; i++) {
-      const row = renderedRows[sortedRowIndices[i]!];
-      if (row) selectedRows.push(resolveRowRecord(row));
+    const rows: TData[] = [];
+    for (const index of sortedRowIndices) {
+      const row = renderedRows[index];
+      if (row) rows.push(resolveRowRecord(row));
     }
 
-    const selectedColumns: STableColumn<TData>[] = [];
-    const selectedColumnIds: string[] = [];
-    for (let i = 0; i < sortedColIndices.length; i++) {
-      const column = displayColumns[sortedColIndices[i]!];
+    const columns: STableColumn<TData>[] = [];
+    const columnIds: string[] = [];
+    for (const index of sortedColIndices) {
+      const column = displayColumns[index];
       if (!column) continue;
       const columnDef = getColumnById?.(column.id);
       if (!columnDef) continue;
-      selectedColumns.push(columnDef);
-      selectedColumnIds.push(column.id);
+      columns.push(columnDef);
+      columnIds.push(column.id);
     }
+    return { rows, columns, columnIds };
+  };
 
+  /** 生成「活动区间」的二维值矩阵（弹层与自定义渲染最常消费的形状）。 */
+  const buildActiveRangeValues = (
+    bounds: { startRow: number; endRow: number; startCol: number; endCol: number },
+    renderedRows: readonly Row<TableFeatures, TData>[],
+    displayColumns: readonly DisplayColumn[],
+    resolveCellValue: CellValueResolver
+  ): unknown[][] => {
     const activeBusinessColumns = displayColumns
-      .slice(startCol, endCol + 1)
+      .slice(bounds.startCol, bounds.endCol + 1)
       .filter((column) => !isInternalColumn(column.id) && Boolean(getColumnById?.(column.id)));
+    if (activeBusinessColumns.length === 0) return [];
     const values: unknown[][] = [];
-    if (activeBusinessColumns.length > 0) {
-      for (let r = startRow; r <= endRow; r++) {
-        const row = renderedRows[r];
-        if (!row) continue;
-        values.push(activeBusinessColumns.map((column) => resolveCellValue(row, column)));
-      }
+    for (let r = bounds.startRow; r <= bounds.endRow; r++) {
+      const row = renderedRows[r];
+      if (!row) continue;
+      values.push(activeBusinessColumns.map((column) => resolveCellValue(row, column)));
     }
+    return values;
+  };
+
+  /**
+   * 组装框选弹层 / 菜单的共享上下文。
+   * 拆成「收集单元格 → 还原行列轴 → 生成活动区间矩阵」三步，
+   * 每一段都可以独立阅读与单测，不再是单个四层嵌套的大循环。
+   */
+  const buildCellRangeSnapshot = (
+    activeRange: STableCellRange,
+    ranges: STableCellRange[],
+    close: () => void
+  ): STableCellRangePopoverSlotContext<TData> => {
+    const startRow = Math.min(activeRange.startRow, activeRange.endRow);
+    const endRow = Math.max(activeRange.startRow, activeRange.endRow);
+    const startCol = Math.min(activeRange.startCol, activeRange.endCol);
+    const endCol = Math.max(activeRange.startCol, activeRange.endCol);
+
+    const displayColumns = getDisplayColumns();
+    const renderedRows = rows.value;
+    const resolveCellValue = createCellValueResolver(Boolean(patchStore?.hasAnyPatches.value));
+
+    const { cells, rowIndexSet, colIndexSet } = collectRangeCells(
+      ranges,
+      renderedRows,
+      displayColumns,
+      resolveCellValue
+    );
+    const selected = collectSelectedAxes(rowIndexSet, colIndexSet, renderedRows, displayColumns);
+    const values = buildActiveRangeValues(
+      { startRow, endRow, startCol, endCol },
+      renderedRows,
+      displayColumns,
+      resolveCellValue
+    );
 
     return {
       range: { startRow, endRow, startCol, endCol },
@@ -531,9 +641,9 @@ export const useCellRange = <TData extends RowData>({
       endRow,
       startCol,
       endCol,
-      rows: selectedRows,
-      columns: selectedColumns,
-      columnIds: selectedColumnIds,
+      rows: selected.rows,
+      columns: selected.columns,
+      columnIds: selected.columnIds,
       values,
       cells,
       copy: (options) => copyCellRange(options),
@@ -556,6 +666,28 @@ export const useCellRange = <TData extends RowData>({
   };
 
   // ==================== 剪贴板序列化与复制 ====================
+
+  /**
+   * 单行网格的补丁覆盖：patch store 中已提交的列值优先于 TanStack 原始值。
+   * 泛型保留原始单元格类型，避免把网格整体拓宽成 `unknown[][]`。
+   */
+  const overlayRowPatches = <TCell>(
+    rowValues: TCell[],
+    ids: readonly string[],
+    rowId: string
+  ): TCell[] => {
+    const entry = patchStore?.getRowEntry(rowId);
+    if (!entry) return rowValues;
+    return rowValues.map((value, colOffset) => {
+      const colId = ids[colOffset];
+      return (
+        colId && Object.prototype.hasOwnProperty.call(entry.values, colId)
+          ? entry.values[colId]
+          : value
+      ) as TCell;
+    });
+  };
+
   const serializeCellRange = (
     options: STableCopyOptions,
     source: STableCellRangeCopyEvent['source'],
@@ -581,15 +713,7 @@ export const useCellRange = <TData extends RowData>({
         hasPatches && patchStore
           ? rawGrid.map((rowValues, offset) => {
               const row = renderedRows[region.minRowIndex + offset];
-              if (!row) return rowValues;
-              const entry = patchStore.getRowEntry(row.id);
-              if (!entry) return rowValues;
-              return rowValues.map((value, colOffset) => {
-                const colId = ids[colOffset];
-                return colId && Object.prototype.hasOwnProperty.call(entry.values, colId)
-                  ? entry.values[colId]
-                  : value;
-              });
+              return row ? overlayRowPatches(rowValues, ids, row.id) : rowValues;
             })
           : rawGrid;
       const block = serializeRangeBlock(
@@ -719,6 +843,7 @@ export const useCellRange = <TData extends RowData>({
     handleCellMouseDown,
     handleCellMouseEnter,
     handleCellContextMenu,
+    handleCellFocus,
     getCellRangePopoverPayload,
     clearCellRange,
     focusedCell,

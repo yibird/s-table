@@ -103,6 +103,17 @@ const rowSelection: STableRowSelection<WorkspaceItem> = {
   --s-color-border-control: #fda4af;
 }
 
+/* 局部换肤必须同时把「文本色阶」一起换掉：只覆盖背景 token 时，
+   暗色主题下的白字会落在这些浅色表面上（≈1.1:1，完全不可读）。 */
+.theme-scope--teal,
+.theme-scope--rose {
+  --s-color-text: rgba(0, 0, 0, 0.88);
+  --s-color-text-secondary: rgba(0, 0, 0, 0.65);
+  --s-color-text-tertiary: rgba(0, 0, 0, 0.48);
+  --s-color-text-icon: #bfbfbf;
+  --s-color-text-inverse: #fff;
+}
+
 .theme-scope-header {
   display: flex;
   align-items: center;

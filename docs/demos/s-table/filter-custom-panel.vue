@@ -102,8 +102,8 @@ const columns: STableColumn<Product>[] = [
 }
 
 .demo-filter-actions .primary {
-  border-color: #1677ff;
-  background: #1677ff;
+  border-color: var(--s-primary-color);
+  background: var(--s-primary-color);
   color: #fff;
 }
 </style>

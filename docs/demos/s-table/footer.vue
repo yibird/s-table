@@ -61,19 +61,24 @@ const roleCount = computed(() => {
 </script>
 
 <template>
-  <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
+  <div
+    class="footer-demo"
+    style="padding: 16px; border: 1px dashed var(--s-color-border); border-radius: 12px"
+  >
     <p style="margin: 0 0 12px; font-weight: 600">1. 简单文本 Footer</p>
-    <p style="margin: 0 0 8px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 8px; font-size: 13px; color: var(--s-color-text-secondary)">
       通过 <code>#footer</code> 插槽在表格下方展示描述性文本。
     </p>
     <STable :columns="columns" :data-source="dataSource" row-key="id" bordered>
       <template #footer>
-        <span style="color: rgba(0, 0, 0, 0.45)">📋 {{ footerText }}，数据更新于 2026-07-01</span>
+        <span style="color: var(--s-color-text-tertiary)"
+          >📋 {{ footerText }}，数据更新于 2026-07-01</span
+        >
       </template>
     </STable>
 
     <p style="margin: 32px 0 12px; font-weight: 600">2. 操作按钮 Footer</p>
-    <p style="margin: 0 0 8px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 8px; font-size: 13px; color: var(--s-color-text-secondary)">
       在 footer 中放置操作按钮，实现批量导出、删除等功能入口。
     </p>
     <STable
@@ -86,17 +91,18 @@ const roleCount = computed(() => {
     >
       <template #footer>
         <div style="display: flex; align-items: center; gap: 12px">
-          <span style="color: rgba(0, 0, 0, 0.45); font-size: 13px">
-            已选 <strong style="color: #1677ff">{{ selectedRows.length }}</strong> 项
+          <span style="color: var(--s-color-text-tertiary); font-size: 13px">
+            已选
+            <strong style="color: var(--demo-primary-strong)">{{ selectedRows.length }}</strong> 项
           </span>
           <button
             type="button"
             :disabled="selectedRows.length === 0"
             style="
               padding: 4px 12px;
-              border: 1px solid #d9d9d9;
+              border: 1px solid var(--s-color-border-control);
               border-radius: 4px;
-              background: #fff;
+              background: var(--s-color-bg-cell);
               cursor: pointer;
               font-size: 13px;
             "
@@ -108,9 +114,9 @@ const roleCount = computed(() => {
             type="button"
             style="
               padding: 4px 12px;
-              border: 1px solid #1677ff;
+              border: 1px solid var(--s-primary-color);
               border-radius: 4px;
-              background: #1677ff;
+              background: var(--s-primary-color);
               color: #fff;
               cursor: pointer;
               font-size: 13px;
@@ -124,30 +130,34 @@ const roleCount = computed(() => {
     </STable>
 
     <p style="margin: 32px 0 12px; font-weight: 600">3. 统计信息 Footer</p>
-    <p style="margin: 0 0 8px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 8px; font-size: 13px; color: var(--s-color-text-secondary)">
       在 footer 中展示数据统计摘要，如平均年龄、角色分布等。
     </p>
     <STable :columns="columns" :data-source="dataSource" row-key="id" bordered>
       <template #footer>
         <div style="display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
           <div style="font-size: 13px">
-            <span style="color: rgba(0, 0, 0, 0.45)">总人数：</span>
+            <span style="color: var(--s-color-text-tertiary)">总人数：</span>
             <strong>{{ dataSource.length }}</strong>
           </div>
           <div style="font-size: 13px">
-            <span style="color: rgba(0, 0, 0, 0.45)">平均年龄：</span>
+            <span style="color: var(--s-color-text-tertiary)">平均年龄：</span>
             <strong>{{ avgAge }}</strong>
           </div>
           <div style="font-size: 13px">
-            <span style="color: rgba(0, 0, 0, 0.45)">角色分布：</span>
+            <span style="color: var(--s-color-text-tertiary)">角色分布：</span>
             <span v-for="[role, count] in roleCount" :key="role" style="margin-right: 8px">
               <span
                 style="
                   display: inline-block;
                   padding: 0 6px;
                   border-radius: 4px;
-                  background: #f0f5ff;
-                  color: #1677ff;
+                  background: color-mix(
+                    in srgb,
+                    var(--s-primary-color) 10%,
+                    var(--s-color-bg-cell)
+                  );
+                  color: var(--demo-primary-strong);
                   font-size: 12px;
                 "
               >
@@ -160,7 +170,7 @@ const roleCount = computed(() => {
     </STable>
 
     <p style="margin: 32px 0 12px; font-weight: 600">4. 自定义布局 Footer</p>
-    <p style="margin: 0 0 8px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 8px; font-size: 13px; color: var(--s-color-text-secondary)">
       在 footer 中放置任意 HTML 内容，实现复杂的自定义布局。
     </p>
     <STable :columns="columns" :data-source="dataSource" row-key="id" bordered>
@@ -171,12 +181,12 @@ const roleCount = computed(() => {
             justify-content: space-between;
             align-items: center;
             padding: 8px 12px;
-            background: #fafafa;
+            background: var(--s-color-bg-header);
             border-radius: 6px;
           "
         >
           <div style="display: flex; gap: 16px; align-items: center">
-            <span style="font-size: 13px; color: rgba(0, 0, 0, 0.65)">
+            <span style="font-size: 13px; color: var(--s-color-text-secondary)">
               💡 提示：双击行可查看详情
             </span>
           </div>
@@ -185,9 +195,9 @@ const roleCount = computed(() => {
               type="button"
               style="
                 padding: 3px 10px;
-                border: 1px solid #d9d9d9;
+                border: 1px solid var(--s-color-border-control);
                 border-radius: 4px;
-                background: #fff;
+                background: var(--s-color-bg-cell);
                 cursor: pointer;
                 font-size: 12px;
               "
@@ -198,10 +208,10 @@ const roleCount = computed(() => {
               type="button"
               style="
                 padding: 3px 10px;
-                border: 1px solid #52c41a;
+                border: 1px solid var(--demo-success-border);
                 border-radius: 4px;
-                background: #fff;
-                color: #52c41a;
+                background: var(--s-color-bg-cell);
+                color: var(--demo-success);
                 cursor: pointer;
                 font-size: 12px;
               "
@@ -212,9 +222,9 @@ const roleCount = computed(() => {
               type="button"
               style="
                 padding: 3px 10px;
-                border: 1px solid #1677ff;
+                border: 1px solid var(--s-primary-color);
                 border-radius: 4px;
-                background: #1677ff;
+                background: var(--s-primary-color);
                 color: #fff;
                 cursor: pointer;
                 font-size: 12px;
@@ -228,3 +238,17 @@ const roleCount = computed(() => {
     </STable>
   </div>
 </template>
+
+<style scoped>
+/* 示例自用的「成功色」：浅色压深到 ≥ 4.5:1，暗色提亮。
+   #52c41a 直接当文字色在白色上只有 2.3:1。 */
+.footer-demo {
+  --demo-success: #237804;
+  --demo-success-border: #52c41a;
+}
+
+:global(.dark .footer-demo) {
+  --demo-success: #95de64;
+  --demo-success-border: #389e0d;
+}
+</style>

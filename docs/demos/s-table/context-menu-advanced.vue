@@ -109,7 +109,7 @@ const toggleArchive = (row: Employee, rowIndex: number, close: () => void) => {
 
 .context-menu-demo-message {
   margin: 0 0 12px;
-  color: var(--s-primary-color, #1677ff);
+  color: var(--demo-primary-text);
 }
 
 .context-menu-profile {

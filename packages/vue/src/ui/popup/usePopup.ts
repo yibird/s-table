@@ -163,7 +163,9 @@ export const usePopup = (
   const handleAfterLeave = () => {
     if (!restoreAfterLeave) return;
     restoreAfterLeave = false;
-    resolveFocusTrigger()?.focus();
+    // 归还焦点不应顺带滚动页面：用户在浮层打开期间可能已经滚到别处，
+    // 默认的 focus() 会把视口拉回触发器，造成「关闭下拉后页面突然跳走」。
+    resolveFocusTrigger()?.focus({ preventScroll: true });
   };
 
   const handleMenuKeydown = (event: KeyboardEvent) => {

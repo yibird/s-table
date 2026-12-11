@@ -41,7 +41,7 @@ const reset = () => {
       <button type="button" @click="moveToFront">部门移到最前</button>
       <button type="button" @click="reset">恢复声明顺序</button>
     </div>
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
       当前列顺序：{{ order }}（也可直接拖拽表头调整）
     </p>
     <STable

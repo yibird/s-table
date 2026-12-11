@@ -54,7 +54,9 @@ const setSorting = (next: STableSortItem[]) => {
       </button>
       <button type="button" @click="setSorting([])">清除排序</button>
     </div>
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">{{ message }}</p>
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
+      {{ message }}
+    </p>
     <STable
       :columns="columns"
       :data-source="dataSource"
@@ -72,7 +74,7 @@ const setSorting = (next: STableSortItem[]) => {
 <style scoped>
 .demo-shell {
   padding: 16px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--s-color-border);
   border-radius: 12px;
 }
 
@@ -85,9 +87,9 @@ const setSorting = (next: STableSortItem[]) => {
 
 .demo-toolbar button {
   padding: 4px 12px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--s-color-border-control);
   border-radius: 4px;
-  background: #fff;
+  background: var(--s-color-bg-cell);
   cursor: pointer;
 }
 </style>

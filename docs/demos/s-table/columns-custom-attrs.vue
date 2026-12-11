@@ -15,7 +15,7 @@ const columns: STableColumn<Employee>[] = [
 
 const customHeaderCell = (column: STableColumn<Employee>) => ({
   title: `列 ${column.id}`,
-  style: column.id === 'name' ? { color: '#1677ff' } : undefined,
+  style: column.id === 'name' ? { color: 'var(--demo-primary-strong)' } : undefined,
   onDblclick: () => {
     message.value = `customHeaderCell 双击列：${column.id}`;
   },
@@ -24,7 +24,7 @@ const customHeaderCell = (column: STableColumn<Employee>) => ({
 const rowClassName = (record: Employee) => (record.salary >= 10000 ? 'demo-row-highlight' : '');
 
 const rowStyle = (record: Employee) => ({
-  color: record.salary >= 10000 ? '#0958d9' : undefined,
+  color: record.salary >= 10000 ? 'var(--demo-primary-text)' : undefined,
 });
 
 const customRow = (record: Employee) => ({
@@ -45,7 +45,9 @@ const customCell = (record: Employee, _index: number, column: STableColumn<Emplo
 
 <template>
   <div class="demo-shell">
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">{{ message }}</p>
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
+      {{ message }}
+    </p>
     <STable
       :columns="columns"
       :data-source="dataSource"
@@ -62,11 +64,12 @@ const customCell = (record: Employee, _index: number, column: STableColumn<Emplo
 <style scoped>
 .demo-shell {
   padding: 16px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--s-color-border);
   border-radius: 12px;
 }
 
+/* 高亮行底色由主色混出，明暗主题各自成立（固定 #f0f7ff 在暗色下会让白字不可读）。 */
 .demo-shell :deep(.demo-row-highlight) > td {
-  background-color: #f0f7ff;
+  background-color: color-mix(in srgb, var(--s-primary-color) 8%, var(--s-color-bg-cell));
 }
 </style>

@@ -23,12 +23,12 @@ const columns: STableColumn<UserRecord>[] = [
 
 <template>
   <div style="display: grid; gap: 20px">
-    <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
+    <div style="padding: 16px; border: 1px dashed var(--s-color-border); border-radius: 12px">
       <p style="margin: 0 0 12px; font-weight: 600">默认空状态</p>
       <STable :columns="columns" :data-source="[]" />
     </div>
 
-    <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
+    <div style="padding: 16px; border: 1px dashed var(--s-color-border); border-radius: 12px">
       <p style="margin: 0 0 12px; font-weight: 600">自定义空状态</p>
       <STable :columns="columns" :data-source="[]">
         <template #empty>
@@ -46,8 +46,8 @@ const columns: STableColumn<UserRecord>[] = [
                 width: 40px;
                 height: 40px;
                 border-radius: 50%;
-                background: #e6f4ff;
-                color: #1677ff;
+                background: color-mix(in srgb, var(--s-primary-color) 12%, var(--s-color-bg-cell));
+                color: var(--demo-primary-strong);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -56,8 +56,10 @@ const columns: STableColumn<UserRecord>[] = [
             >
               !
             </div>
-            <div style="color: rgba(0, 0, 0, 0.65); font-weight: 500">当前没有可展示的数据</div>
-            <div style="color: rgba(0, 0, 0, 0.45); font-size: 12px">
+            <div style="color: var(--s-color-text-secondary); font-weight: 500">
+              当前没有可展示的数据
+            </div>
+            <div style="color: var(--s-color-text-tertiary); font-size: 12px">
               你可以调整筛选条件后重新查看
             </div>
             <button
@@ -65,9 +67,9 @@ const columns: STableColumn<UserRecord>[] = [
               style="
                 margin-top: 4px;
                 padding: 4px 12px;
-                border: 1px solid #1677ff;
+                border: 1px solid var(--s-primary-color);
                 border-radius: 4px;
-                background: #1677ff;
+                background: var(--s-primary-color);
                 color: #fff;
                 cursor: pointer;
               "
@@ -75,7 +77,7 @@ const columns: STableColumn<UserRecord>[] = [
             >
               新增数据
             </button>
-            <div style="color: rgba(0, 0, 0, 0.45); font-size: 12px">{{ actionText }}</div>
+            <div style="color: var(--s-color-text-tertiary); font-size: 12px">{{ actionText }}</div>
           </div>
         </template>
       </STable>

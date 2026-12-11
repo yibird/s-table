@@ -9,6 +9,21 @@ import { getOwnerDocument, getOwnerWindow } from '../../utils/dom';
 /** 固定列阴影的滚动边缘误差（px）。 */
 const SCROLL_EDGE_EPSILON = 1;
 
+/**
+ * 元素所属 window 上可能缺失的观察器构造函数。
+ * iframe / 多文档场景下必须优先取 owner window 上的实现，
+ * 只有它缺失时才退回全局同名构造函数。
+ */
+type WindowWithObservers = Window & {
+  IntersectionObserver?: typeof IntersectionObserver;
+  ResizeObserver?: typeof ResizeObserver;
+  MutationObserver?: typeof MutationObserver;
+};
+
+/** 把 `getOwnerWindow` 的结果收窄为可安全读取观察器构造函数的形状。 */
+const asObserverWindow = (ownerWindow: Window | undefined): WindowWithObservers | undefined =>
+  ownerWindow as WindowWithObservers | undefined;
+
 type UseSTableScrollAutoScrollOptions = {
   /** 是否处于激活状态（如框选拖拽中），仅在激活时监听并滚动。 */
   active: Readonly<Ref<boolean>>;
@@ -232,6 +247,67 @@ export const useScroll = ({
     isScrollToBottom.value = false;
   };
 
+  /**
+   * 无 IntersectionObserver 环境的降级实现：scroll / resize 事件 + 布局读取。
+   *
+   * 仅监听 scroll/resize 会漏掉「已触底后追加数据」以及再次进入阈值的状态翻转，
+   * 因此额外挂 ResizeObserver（缺失时退回 MutationObserver），并用 rAF 合并同一帧内的多次通知。
+   * 返回卸载函数。
+   */
+  const attachScrollToBottomFallback = (
+    element: HTMLElement,
+    offset: number,
+    win: Window | undefined
+  ): (() => void) => {
+    const check = () =>
+      setBottomReached(element.scrollHeight - element.clientHeight - element.scrollTop <= offset);
+
+    let resizeObserver: ResizeObserver | null = null;
+    let mutationObserver: MutationObserver | null = null;
+    let frame: number | null = null;
+    const scheduleCheck = () => {
+      if (frame !== null) return;
+      frame =
+        win?.requestAnimationFrame(() => {
+          frame = null;
+          check();
+        }) ?? null;
+      if (frame === null) check();
+    };
+
+    element.addEventListener('scroll', check, { passive: true });
+    win?.addEventListener('resize', check);
+
+    const observerWindow = asObserverWindow(win);
+    const resizeConstructor =
+      observerWindow?.ResizeObserver ??
+      (typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined);
+    if (resizeConstructor) {
+      resizeObserver = new resizeConstructor(scheduleCheck);
+      resizeObserver.observe(element);
+      if (element.firstElementChild instanceof HTMLElement) {
+        resizeObserver.observe(element.firstElementChild);
+      }
+    } else {
+      const mutationConstructor =
+        observerWindow?.MutationObserver ??
+        (typeof MutationObserver !== 'undefined' ? MutationObserver : undefined);
+      if (mutationConstructor) {
+        mutationObserver = new mutationConstructor(scheduleCheck);
+        mutationObserver.observe(element, { childList: true, subtree: true });
+      }
+    }
+
+    check();
+    return () => {
+      element.removeEventListener('scroll', check);
+      win?.removeEventListener('resize', check);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      if (frame !== null) win?.cancelAnimationFrame(frame);
+    };
+  };
+
   const attachScrollToBottom = (
     element: HTMLElement | null,
     sentinel: HTMLElement | null,
@@ -241,60 +317,12 @@ export const useScroll = ({
     if (!element || !sentinel || !active) return;
 
     const offset = normalizeScrollToBottomOffset(scrollToBottom?.offset?.value);
+    const ownerWindow = getOwnerWindow(element);
     const observerConstructor =
-      (
-        getOwnerWindow(element) as
-          | (Window & { IntersectionObserver?: typeof IntersectionObserver })
-          | undefined
-      )?.IntersectionObserver ??
+      asObserverWindow(ownerWindow)?.IntersectionObserver ??
       (typeof IntersectionObserver !== 'undefined' ? IntersectionObserver : undefined);
     if (!observerConstructor) {
-      const check = () =>
-        setBottomReached(element.scrollHeight - element.clientHeight - element.scrollTop <= offset);
-      const win = getOwnerWindow(element);
-      // 内容追加/移除也会改变触底距离；仅监听 scroll/resize 会漏掉“已触底后追加数据”
-      // 以及再次进入阈值的状态翻转。
-      let resizeObserver: ResizeObserver | null = null;
-      let mutationObserver: MutationObserver | null = null;
-      let frame: number | null = null;
-      const scheduleCheck = () => {
-        if (frame !== null) return;
-        frame =
-          win?.requestAnimationFrame(() => {
-            frame = null;
-            check();
-          }) ?? null;
-        if (frame === null) check();
-      };
-      element.addEventListener('scroll', check, { passive: true });
-      win?.addEventListener('resize', check);
-      const resizeConstructor =
-        (win as (Window & { ResizeObserver?: typeof ResizeObserver }) | undefined)
-          ?.ResizeObserver ?? (typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined);
-      if (resizeConstructor) {
-        resizeObserver = new resizeConstructor(scheduleCheck);
-        resizeObserver.observe(element);
-        if (element.firstElementChild instanceof HTMLElement) {
-          resizeObserver.observe(element.firstElementChild);
-        }
-      } else {
-        const mutationConstructor =
-          (win as (Window & { MutationObserver?: typeof MutationObserver }) | undefined)
-            ?.MutationObserver ??
-          (typeof MutationObserver !== 'undefined' ? MutationObserver : undefined);
-        if (mutationConstructor) {
-          mutationObserver = new mutationConstructor(scheduleCheck);
-          mutationObserver.observe(element, { childList: true, subtree: true });
-        }
-      }
-      removeBottomFallback = () => {
-        element.removeEventListener('scroll', check);
-        win?.removeEventListener('resize', check);
-        resizeObserver?.disconnect();
-        mutationObserver?.disconnect();
-        if (frame !== null) win?.cancelAnimationFrame(frame);
-      };
-      check();
+      removeBottomFallback = attachScrollToBottomFallback(element, offset, ownerWindow);
       return;
     }
 
@@ -450,8 +478,8 @@ export const useScroll = ({
     observedElement = element;
     element.addEventListener('scroll', handleShadowScroll, { passive: true });
     const resizeObserverConstructor =
-      (getOwnerWindow(element) as (Window & { ResizeObserver?: typeof ResizeObserver }) | undefined)
-        ?.ResizeObserver ?? (typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined);
+      asObserverWindow(getOwnerWindow(element))?.ResizeObserver ??
+      (typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined);
     if (resizeObserverConstructor) {
       // RO 可能在同一布局周期连续通知容器与表格；entry 自带尺寸做过滤，
       // 真正变化时下一帧统一测量，避免 observer 回调内写 Vue 状态触发二次布局。

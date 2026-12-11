@@ -56,7 +56,9 @@ const rowSelection = computed<STableRowSelection<Node>>(() => ({
       </label>
       <button type="button" @click="tableRef?.expandAll()">全部展开</button>
       <button type="button" @click="tableRef?.collapseAll()">全部收起</button>
-      <span style="color: #666; font-size: 13px">已选：{{ selectedKeys.join(', ') || '无' }}</span>
+      <span style="color: var(--s-color-text-secondary); font-size: 13px"
+        >已选：{{ selectedKeys.join(', ') || '无' }}</span
+      >
     </div>
     <STable
       ref="tableRef"
@@ -75,7 +77,7 @@ const rowSelection = computed<STableRowSelection<Node>>(() => ({
 <style scoped>
 .demo-shell {
   padding: 16px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--s-color-border);
   border-radius: 12px;
 }
 
@@ -89,9 +91,9 @@ const rowSelection = computed<STableRowSelection<Node>>(() => ({
 
 .demo-toolbar button {
   padding: 4px 12px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--s-color-border-control);
   border-radius: 4px;
-  background: #fff;
+  background: var(--s-color-bg-cell);
   cursor: pointer;
 }
 </style>

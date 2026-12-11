@@ -88,7 +88,7 @@ export interface STableProps<TData extends RowData = RowData> {
   columnResizeMode?: STableColumnResizeMode;
   /**
    * @description 表格行选择配置（选择列的行为配置；选中状态用 `v-model:selectedRowKeys` 管理）。
-   * @default
+   * @default undefined（不渲染选择列）
    */
   rowSelection?: STableRowSelection<TData>;
   /**
@@ -128,7 +128,7 @@ export interface STableProps<TData extends RowData = RowData> {
    * @description 分页配置。统一走此单一入口（对齐 Ant Design Vue）：
    * - 受控：`pagination.current` / `pagination.pageSize` + `pagination.onChange` 回填；
    * - 非受控：`pagination.defaultCurrent` / `pagination.defaultPageSize`，组件内部自管理。
-   * @default
+   * @default undefined（不渲染分页器；传 `true` 使用默认配置）
    */
   pagination?: boolean | STablePaginationProps;
   /**

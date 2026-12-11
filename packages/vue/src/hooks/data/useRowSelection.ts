@@ -116,6 +116,29 @@ export const useRowSelection = <TData extends RowData>({
     const checkboxProps = resolveCheckboxProps(row, resolver);
     return isIntentRowSelected(decodeRowKey(row.id), row, checkboxProps.disabled !== true);
   };
+  /**
+   * table 尚未创建、或 adapter 仍在同步新 data 引用时使用的顶层兜底：
+   * 按 rowKey 扫一遍数据源，收集仍然存在的选中行 id。
+   * 一旦 pending 集合清空就提前结束，避免大数据下的无效遍历。
+   */
+  const collectExistingIdsFromRecords = (
+    keys: readonly STableRowKey[],
+    records: readonly TData[],
+    currentRowKey: STableRowKeyField<TData> | ((record: TData) => STableRowKey) | undefined
+  ): Set<string> => {
+    const pendingIds = new Set<string>();
+    for (const key of keys) pendingIds.add(encodeRowKey(key));
+    const existingIds = new Set<string>();
+    for (let index = 0; index < records.length && pendingIds.size > 0; index++) {
+      const record = records[index];
+      if (!record) continue;
+      const id = encodeRowKey(resolveRowKey(record, index, currentRowKey));
+      if (!pendingIds.delete(id)) continue;
+      existingIds.add(id);
+    }
+    return existingIds;
+  };
+
   const existingSelectedRowIds = computed(() => {
     const keys = rawKeys.value;
     if (rowSelection.value?.preserveSelectedRowKeys === true || keys.length === 0) return undefined;
@@ -144,18 +167,7 @@ export const useRowSelection = <TData extends RowData>({
       return existingIds;
     }
 
-    // table 尚未创建，或 adapter 仍在同步新 data 引用时使用准确的顶层兜底。
-    const pendingIds = new Set<string>();
-    for (const key of keys) pendingIds.add(encodeRowKey(key));
-    const existingIds = new Set<string>();
-    for (let index = 0; index < records.length && pendingIds.size > 0; index++) {
-      const record = records[index];
-      if (!record) continue;
-      const id = encodeRowKey(resolveRowKey(record, index, currentRowKey));
-      if (!pendingIds.delete(id)) continue;
-      existingIds.add(id);
-    }
-    return existingIds;
+    return collectExistingIdsFromRecords(keys, records, currentRowKey);
   });
   const selectedRowKeys = computed(() => {
     if (intentMode.value) {
@@ -190,33 +202,33 @@ export const useRowSelection = <TData extends RowData>({
   let cachedStateObject: RowSelectionState | undefined;
   let cachedIntent: STableSelectionIntent | undefined;
   let cachedIntentState: RowSelectionState | undefined;
-  const rowSelectionState = computed<RowSelectionState>(() => {
-    if (intentMode.value) {
-      const intent = selectionIntent.value;
-      if (cachedIntentState && sameSelectionIntent(cachedIntent, intent)) {
-        return cachedIntentState;
-      }
-      cachedIntent = cloneSelectionIntent(intent);
-      if (intent.mode === 'include') {
-        const state: RowSelectionState = Object.create(null) as RowSelectionState;
-        for (const key of intent.includedRowKeys) state[encodeRowKey(key)] = true;
-        cachedIntentState = state;
-        return state;
-      }
-      const excludedIds = new Set(intent.excludedRowKeys.map((key) => encodeRowKey(key)));
-      const target = Object.create(null) as RowSelectionState;
-      target[INTENT_ALL_TOKEN] = true;
-      cachedIntentState = new Proxy(target, {
-        get(object, property, receiver) {
-          if (typeof property === 'string' && property !== INTENT_ALL_TOKEN) {
-            return !excludedIds.has(property);
-          }
-          return Reflect.get(object, property, receiver);
-        },
-      });
-      return cachedIntentState;
+
+  /**
+   * 意图模式下的 TanStack state。
+   * `include` 直接建表；`all` 用 Proxy 表达「除排除项外全部选中」，
+   * 避免为全选场景物化 N 个 key（10 万行时是数量级差异）。
+   */
+  const buildIntentRowSelectionState = (intent: STableSelectionIntent): RowSelectionState => {
+    if (intent.mode === 'include') {
+      const state: RowSelectionState = Object.create(null) as RowSelectionState;
+      for (const key of intent.includedRowKeys) state[encodeRowKey(key)] = true;
+      return state;
     }
-    const keys = selectedRowKeys.value;
+    const excludedIds = new Set(intent.excludedRowKeys.map((key) => encodeRowKey(key)));
+    const target = Object.create(null) as RowSelectionState;
+    target[INTENT_ALL_TOKEN] = true;
+    return new Proxy(target, {
+      get(object, property, receiver) {
+        if (typeof property === 'string' && property !== INTENT_ALL_TOKEN) {
+          return !excludedIds.has(property);
+        }
+        return Reflect.get(object, property, receiver);
+      },
+    });
+  };
+
+  /** 键模式下的 TanStack state；内容与上次一致时复用旧对象引用。 */
+  const buildKeyRowSelectionState = (keys: readonly STableRowKey[]): RowSelectionState => {
     const ids: string[] = [];
     let cacheMatches = cachedStateIds?.length === keys.length;
     for (let index = 0; index < keys.length; index++) {
@@ -231,6 +243,19 @@ export const useRowSelection = <TData extends RowData>({
     cachedStateIds = ids;
     cachedStateObject = state;
     return state;
+  };
+
+  const rowSelectionState = computed<RowSelectionState>(() => {
+    if (intentMode.value) {
+      const intent = selectionIntent.value;
+      if (cachedIntentState && sameSelectionIntent(cachedIntent, intent)) {
+        return cachedIntentState;
+      }
+      cachedIntent = cloneSelectionIntent(intent);
+      cachedIntentState = buildIntentRowSelectionState(intent);
+      return cachedIntentState;
+    }
+    return buildKeyRowSelectionState(selectedRowKeys.value);
   });
 
   /** 将 TanStack 行模型转换为组件公开的行键。 */

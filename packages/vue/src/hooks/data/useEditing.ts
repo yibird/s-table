@@ -141,6 +141,75 @@ export const useEditing = <TData extends RowData>({
     onUpdateEditing(cloneEditing(snapshot));
   };
 
+  /**
+   * 运行业务校验器并归一化结果。
+   *
+   * `false` 与字符串都视为失败；抛错同样视为失败并取 `cause.message`。
+   * 失败原因为显式 `false` 时 `message` 为 `undefined`，调用方据此区分
+   * 「记录校验错误气泡」与「仅派发事件」两种语义。
+   */
+  const runValidation = async (
+    values: Record<string, unknown>,
+    record: TData,
+    rowIndex: number
+  ): Promise<{ failed: boolean; message: string | undefined }> => {
+    const validate = editConfig.value?.validate;
+    if (!validate) return { failed: false, message: undefined };
+    try {
+      const validation = await validate(values, record, rowIndex);
+      if (validation === false) return { failed: true, message: undefined };
+      if (typeof validation === 'string') return { failed: true, message: validation };
+      return { failed: false, message: undefined };
+    } catch (cause) {
+      return { failed: true, message: cause instanceof Error ? cause.message : String(cause) };
+    }
+  };
+
+  /**
+   * 异步校验返回后判断本次提交事务是否仍然有效。
+   * 期间若有新的提交开始（`latestCommit` 前进）、草稿被替换或外部同步过受控值
+   * （`editingRevision` 前进 / 状态不再等价），旧事务必须整体放弃：
+   * 既不能覆盖新草稿，也不能关闭新编辑器，更不能为已失效的事务派发事件。
+   */
+  const isTransactionAlive = (
+    commitId: number,
+    revision: number,
+    snapshot: STableEditingState
+  ): boolean =>
+    commitId === latestCommit &&
+    revision === editingRevision &&
+    sameEditingState(editingState.value, snapshot);
+
+  /**
+   * 构造并派发一次 patch。
+   * 有 patchStore 时走 O(1) 写入；缺失时退回结构等价的本地对象（自增 revision），
+   * 让无 patchStore 的调用方仍能收到完整 patch 事件。
+   */
+  const emitPatch = (input: {
+    row: Row<TableFeatures, TData>;
+    rowKey: STableRowKey;
+    previousRecord: TData;
+    values: Record<string, unknown>;
+    nextRecord: TData;
+  }) => {
+    const patch = patchStore
+      ? patchStore.writePatch(
+          input.row.id,
+          input.rowKey,
+          input.row.original,
+          input.values,
+          input.nextRecord
+        )
+      : {
+          rowKey: input.rowKey,
+          values: { ...input.values },
+          previousRecord: input.previousRecord,
+          nextRecord: input.nextRecord,
+          revision: ++fallbackPatchRevision,
+        };
+    onPatch(patch);
+  };
+
   const getEffectiveTrigger = (columnId: string): 'click' | 'dblclick' | 'manual' =>
     columnMap.value.get(columnId)?.editableTrigger ?? editConfig.value?.trigger ?? 'dblclick';
 
@@ -246,38 +315,17 @@ export const useEditing = <TData extends RowData>({
     const snapshot = cloneEditing(current)!;
     const revision = editingRevision;
     const commitId = ++latestCommit;
-    let validation: boolean | string | undefined;
-    try {
-      validation = await editConfig.value?.validate?.(
-        snapshot.values,
-        record,
-        getRowVisibleIndex(row)
-      );
-    } catch (cause) {
-      // 校验器异常与显式校验失败都属于编辑生命周期的一部分，且只为仍然有效的事务派发事件。
-      if (
-        commitId !== latestCommit ||
-        revision !== editingRevision ||
-        !sameEditingState(editingState.value, snapshot)
-      ) {
-        return false;
-      }
-      const message = cause instanceof Error ? cause.message : String(cause);
-      validationError.value = { rowKey: snapshot.rowKey, columnId: snapshot.columnId, message };
-      onValidateError(message, snapshot, record);
-      return false;
-    }
-    // 异步校验返回时编辑值或目标可能已经变化；旧事务不能覆盖新草稿，也不能关闭新编辑器。
-    if (
-      commitId !== latestCommit ||
-      revision !== editingRevision ||
-      !sameEditingState(editingState.value, snapshot)
-    ) {
-      return false;
-    }
-    if (validation === false || typeof validation === 'string') {
-      const message = typeof validation === 'string' ? validation : undefined;
-      if (message) {
+
+    // 校验器异常与显式校验失败都属于编辑生命周期的一部分，且只为仍然有效的事务派发事件。
+    const { failed, message } = await runValidation(
+      snapshot.values,
+      record,
+      getRowVisibleIndex(row)
+    );
+    if (!isTransactionAlive(commitId, revision, snapshot)) return false;
+
+    if (failed) {
+      if (message !== undefined) {
         validationError.value = { rowKey: snapshot.rowKey, columnId: snapshot.columnId, message };
       }
       onValidateError(message, snapshot, record);
@@ -289,16 +337,13 @@ export const useEditing = <TData extends RowData>({
       columnMap.value.get(columnId)
     );
     if (editConfig.value?.updateMode === 'patch') {
-      const patch = patchStore
-        ? patchStore.writePatch(row.id, snapshot.rowKey, row.original, snapshot.values, nextRecord)
-        : {
-            rowKey: snapshot.rowKey,
-            values: { ...snapshot.values },
-            previousRecord: record,
-            nextRecord,
-            revision: ++fallbackPatchRevision,
-          };
-      onPatch(patch);
+      emitPatch({
+        row,
+        rowKey: snapshot.rowKey,
+        previousRecord: record,
+        values: snapshot.values,
+        nextRecord,
+      });
     } else {
       const replaced = replaceRecordInTree(dataSource.value, row.original, nextRecord, tree.value);
       if (!replaced.found) return false;
@@ -309,110 +354,74 @@ export const useEditing = <TData extends RowData>({
     return true;
   };
 
+  /** 已通过解析与校验、等待落盘的单个批量条目。 */
+  type AcceptedBatchEdit = {
+    row: Row<TableFeatures, TData>;
+    rowKey: STableRowKey;
+    record: TData;
+    values: Record<string, unknown>;
+    nextRecord: TData;
+    editing: STableEditingState;
+  };
+
   /**
-   * 批量提交多格编辑（供 Delete 清空与 Ctrl+V 电子表格矩阵粘贴使用）：
-   * - 逐行运行 valueParser 与 validate；
-   * - patch 模式 O(K) 写入 patchStore（0 次 coreRowModel 重建）；
-   * - dataSource 模式合并为单次不可变数组替换（避免 K 次 O(N) 复制）。
+   * 解析并校验单个批量条目；返回 `null` 表示该条被跳过
+   * （行不存在 / 行不可编辑 / 无任何可编辑列 / 校验失败）。
    */
-  const commitBatchEdits = async (entries: ReadonlyArray<BatchEditEntry>): Promise<number> => {
-    if (entries.length === 0) return 0;
-    const accepted: Array<{
-      row: Row<TableFeatures, TData>;
-      rowKey: STableRowKey;
-      record: TData;
-      values: Record<string, unknown>;
-      nextRecord: TData;
-      editing: STableEditingState;
-    }> = [];
+  const prepareBatchEntry = async (item: BatchEditEntry): Promise<AcceptedBatchEdit | null> => {
+    const row = getRow(item.rowKey);
+    if (!row) return null;
+    const rowIndex = getRowVisibleIndex(row);
+    const record = resolveEffectiveRecord(row);
+    if (editConfig.value?.getRowEditable?.(record, rowIndex) === false) return null;
 
-    for (let i = 0; i < entries.length; i++) {
-      const item = entries[i]!;
-      const row = getRow(item.rowKey);
-      if (!row) continue;
-      const rowIndex = getRowVisibleIndex(row);
-      const record = resolveEffectiveRecord(row);
-      if (editConfig.value?.getRowEditable?.(record, rowIndex) === false) continue;
+    // `item.values` 可能来自外部粘贴数据，缺失时按空对象处理而不是抛错。
+    const parsedValues: Record<string, unknown> = {};
+    for (const [columnId, rawValue] of Object.entries(item.values ?? {})) {
+      const column = columnMap.value.get(columnId);
+      if (!isColumnEditable(column, record, rowIndex)) continue;
+      parsedValues[columnId] = column?.valueParser
+        ? column.valueParser(rawValue, record, rowIndex)
+        : rawValue;
+    }
+    const columnIds = Object.keys(parsedValues);
+    if (columnIds.length === 0) return null;
 
-      const parsedValues: Record<string, unknown> = {};
-      for (const [columnId, rawValue] of Object.entries(item.values)) {
-        const column = columnMap.value.get(columnId);
-        if (!isColumnEditable(column, record, rowIndex)) continue;
-        parsedValues[columnId] = column?.valueParser
-          ? column.valueParser(rawValue, record, rowIndex)
-          : rawValue;
-      }
-      const columnIds = Object.keys(parsedValues);
-      if (columnIds.length === 0) continue;
+    const editingSnapshot: STableEditingState = {
+      mode: columnIds.length === 1 ? 'cell' : 'row',
+      rowKey: item.rowKey,
+      columnId: columnIds.length === 1 ? columnIds[0] : undefined,
+      values: parsedValues,
+    };
 
-      const editingSnapshot: STableEditingState = {
-        mode: columnIds.length === 1 ? 'cell' : 'row',
-        rowKey: item.rowKey,
-        columnId: columnIds.length === 1 ? columnIds[0] : undefined,
-        values: parsedValues,
-      };
+    const { failed, message } = await runValidation(parsedValues, record, rowIndex);
+    if (failed) {
+      onValidateError(message, editingSnapshot, record);
+      return null;
+    }
 
-      if (editConfig.value?.validate) {
-        try {
-          const validation = await editConfig.value.validate(parsedValues, record, rowIndex);
-          if (validation === false || typeof validation === 'string') {
-            onValidateError(
-              typeof validation === 'string' ? validation : undefined,
-              editingSnapshot,
-              record
-            );
-            continue;
-          }
-        } catch (cause) {
-          onValidateError(
-            cause instanceof Error ? cause.message : String(cause),
-            editingSnapshot,
-            record
-          );
-          continue;
-        }
-      }
-
-      const nextRecord = applyEditingValues(record, parsedValues, (columnId) =>
+    return {
+      row,
+      rowKey: item.rowKey,
+      record,
+      values: parsedValues,
+      nextRecord: applyEditingValues(record, parsedValues, (columnId) =>
         columnMap.value.get(columnId)
-      );
-      accepted.push({
-        row,
-        rowKey: item.rowKey,
-        record,
-        values: parsedValues,
-        nextRecord,
-        editing: editingSnapshot,
-      });
-    }
+      ),
+      editing: editingSnapshot,
+    };
+  };
 
-    if (accepted.length === 0) return 0;
+  /**
+   * dataSource 模式：把所有已接受的编辑合并进单次数组副本，
+   * 只派发一次 `update:dataSource`（避免 K 次 O(N) 复制）。
+   * 返回 `null` 表示没有任何行被实际替换。
+   */
+  const applyBatchToDataSource = (accepted: readonly AcceptedBatchEdit[]): TData[] | null => {
+    const currentData = dataSource.value;
+    if (!Array.isArray(currentData)) return null;
 
-    if (editConfig.value?.updateMode === 'patch') {
-      for (const item of accepted) {
-        const patch = patchStore
-          ? patchStore.writePatch(
-              item.row.id,
-              item.rowKey,
-              item.row.original,
-              item.values,
-              item.nextRecord
-            )
-          : {
-              rowKey: item.rowKey,
-              values: { ...item.values },
-              previousRecord: item.record,
-              nextRecord: item.nextRecord,
-              revision: ++fallbackPatchRevision,
-            };
-        onPatch(patch);
-        onCommit(item.editing, item.record, item.nextRecord);
-      }
-      return accepted.length;
-    }
-
-    // dataSource 模式：在单次数组副本内替换所有命中行，只派发一次 update:dataSource。
-    let nextData = dataSource.value;
+    let nextData = currentData;
     let changed = false;
     if (!tree.value) {
       const replacementByOriginal = new Map<TData, TData>();
@@ -442,8 +451,43 @@ export const useEditing = <TData extends RowData>({
         }
       }
     }
+    return changed ? nextData : null;
+  };
 
-    if (!changed) return 0;
+  /**
+   * 批量提交多格编辑（供 Delete 清空与 Ctrl+V 电子表格矩阵粘贴使用）：
+   * - 逐行运行 valueParser 与 validate；
+   * - patch 模式 O(K) 写入 patchStore（0 次 coreRowModel 重建）；
+   * - dataSource 模式合并为单次不可变数组替换（避免 K 次 O(N) 复制）。
+   */
+  const commitBatchEdits = async (entries: ReadonlyArray<BatchEditEntry>): Promise<number> => {
+    if (!Array.isArray(entries) || entries.length === 0) return 0;
+
+    // 阶段一：逐条解析 + 校验（保持声明顺序，校验事件按行顺序派发）。
+    const accepted: AcceptedBatchEdit[] = [];
+    for (let i = 0; i < entries.length; i++) {
+      const prepared = await prepareBatchEntry(entries[i]!);
+      if (prepared) accepted.push(prepared);
+    }
+    if (accepted.length === 0) return 0;
+
+    // 阶段二：统一落盘（patch 模式逐条写入；dataSource 模式单次替换）。
+    if (editConfig.value?.updateMode === 'patch') {
+      for (const item of accepted) {
+        emitPatch({
+          row: item.row,
+          rowKey: item.rowKey,
+          previousRecord: item.record,
+          values: item.values,
+          nextRecord: item.nextRecord,
+        });
+        onCommit(item.editing, item.record, item.nextRecord);
+      }
+      return accepted.length;
+    }
+
+    const nextData = applyBatchToDataSource(accepted);
+    if (!nextData) return 0;
     onUpdateDataSource(nextData);
     for (const item of accepted) {
       onCommit(item.editing, item.record, item.nextRecord);

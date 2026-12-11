@@ -63,7 +63,7 @@ const showUser = (user: User, close?: () => void) => {
 <style scoped>
 .slot-demo-message {
   margin: 0 0 12px;
-  color: #1677ff;
+  color: var(--demo-primary-text);
 }
 
 .slot-demo-detail {

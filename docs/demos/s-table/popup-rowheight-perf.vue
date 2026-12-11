@@ -43,7 +43,7 @@ const getPopupContainer = () =>
 
 <template>
   <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
-    <p style="margin: 0 0 12px; color: #666">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary)">
       筛选浮层挂到自定义容器；函数式 rowHeight 作为初始估算，autoHeight 强制动态测量；
       deepWatchDataSource / preserveRow 开启。
     </p>

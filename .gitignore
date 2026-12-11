@@ -34,3 +34,8 @@ test-results/
 
 # Coverage
 coverage/
+
+# 本地工具数据与临时文件
+.workbuddy-ai/
+.tmp-*
+docs/.tmp-*

@@ -269,17 +269,20 @@ test.describe('审计：列宽与行拖拽', () => {
 
   test('多选拖拽将选中行作为整块移动且整块高亮', async ({ page }) => {
     const scope = page.getByTestId('multi-drag-table');
-    const source = scope.locator('.s-table-row[data-row-key="1"] .s-table-drag-handle');
-    const middle = scope.locator('.s-table-row[data-row-key="3"]');
-    const target = scope.locator('.s-table-row[data-row-key="5"]');
+    // 该 fixture 区块内还并排渲染了另外两张表，按行键取行时必须限定到第一张表，
+    // 否则 `data-row-key="1"` 会跨表命中多个元素而触发严格模式报错。
+    const dragTable = scope.locator('.s-table').first();
+    const source = dragTable.locator('.s-table-row[data-row-key="1"] .s-table-drag-handle');
+    const middle = dragTable.locator('.s-table-row[data-row-key="3"]');
+    const target = dragTable.locator('.s-table-row[data-row-key="5"]');
     const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
 
     await source.dispatchEvent('dragstart', { dataTransfer });
-    await expect(scope.locator('.s-table-row-drag-source')).toHaveCount(2);
-    await expect(scope.locator('.s-table-row[data-row-key="1"]')).toHaveClass(
+    await expect(dragTable.locator('.s-table-row-drag-source')).toHaveCount(2);
+    await expect(dragTable.locator('.s-table-row[data-row-key="1"]')).toHaveClass(
       /s-table-row-drag-source/
     );
-    await expect(scope.locator('.s-table-row[data-row-key="3"]')).toHaveClass(
+    await expect(dragTable.locator('.s-table-row[data-row-key="3"]')).toHaveClass(
       /s-table-row-drag-source/
     );
 
@@ -290,7 +293,7 @@ test.describe('审计：列宽与行拖拽', () => {
       dataTransfer,
       clientY: middleBox!.y + middleBox!.height / 2,
     });
-    await expect(scope.locator('.s-table-row-drag-over')).toHaveCount(0);
+    await expect(dragTable.locator('.s-table-row-drag-over')).toHaveCount(0);
 
     const targetBox = await target.boundingBox();
     await target.dispatchEvent('dragover', {
@@ -300,7 +303,7 @@ test.describe('审计：列宽与行拖拽', () => {
     await target.dispatchEvent('drop', { dataTransfer });
 
     await expect(page.getByTestId('multi-drag-event')).toHaveText('0,2->4:before');
-    await expect.poll(() => publicRowKeys(scope)).toEqual(['2', '4', '1', '3', '5']);
+    await expect.poll(() => publicRowKeys(dragTable)).toEqual(['2', '4', '1', '3', '5']);
     await expect(page.getByTestId('multi-drag-selected')).toHaveText('1,3');
   });
 
@@ -584,11 +587,16 @@ test.describe('审计：视觉可用性回归', () => {
     const active = page.getByTestId('pagination-table').locator('.s-pagination-item-active');
 
     const ratio = await active.evaluate((element) => {
-      const parse = (color: string) =>
-        color
+      // 计算值可能是 `rgb()`，也可能是 `color-mix()` 派生出的 `color(srgb r g b)`；
+      // 后者通道是 0–1，直接按 0–255 解析会把深色误算成近乎纯黑。
+      const parse = (color: string): number[] => {
+        const srgb = color.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/);
+        if (srgb) return [srgb[1]!, srgb[2]!, srgb[3]!].map((channel) => Number(channel) * 255);
+        return color
           .match(/[\d.]+/g)!
           .slice(0, 3)
           .map(Number);
+      };
       const luminance = (rgb: number[]) => {
         const [r, g, b] = rgb.map((value) => {
           const normalized = value / 255;

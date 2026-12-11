@@ -38,19 +38,33 @@
 
 // ==================== 无障碍：尊重减少动效偏好 ====================
 // :where() 保持零特异性，仅覆盖时长；!important 确保系统偏好优先于组件内联过渡。
+// Teleport 到 body 的浮层不在 .s-table 子树内，必须逐个列出根节点**及其后代**：
+// 只写根节点时，浮层内部的 checkbox / button / 菜单项仍会保留 0.1s 过渡，
+// 「减少动态效果」偏好在这些控件上等于失效。
 @media (prefers-reduced-motion: reduce) {
   :where(
     .s-table,
     .s-table *,
     .s-table-filter-dropdown,
+    .s-table-filter-dropdown *,
     .s-table-search-dropdown,
+    .s-table-search-dropdown *,
     .s-table-selection-dropdown,
+    .s-table-selection-dropdown *,
+    .s-table-selection-dropdown-menu,
+    .s-table-selection-dropdown-menu *,
+    .s-table-header-menu-popup,
+    .s-table-header-menu-popup *,
     .s-table-context-menu,
+    .s-table-context-menu *,
     .s-table-cell-range-popover,
+    .s-table-cell-range-popover *,
     .s-table-cell-editor-error,
     .s-table-tooltip,
     .s-popup-content,
+    .s-popup-content *,
     .s-select-dropdown,
+    .s-select-dropdown *,
     .s-pagination,
     .s-pagination *
   ) {

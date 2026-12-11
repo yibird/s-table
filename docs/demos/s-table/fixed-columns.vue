@@ -39,9 +39,9 @@ const dataSource: UserRecord[] = Array.from({ length: 12 }, (_, index) => ({
 </script>
 
 <template>
-  <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
+  <div style="padding: 16px; border: 1px dashed var(--s-color-border); border-radius: 12px">
     <p style="margin: 0 0 12px; font-weight: 600">Fixed Columns Demo</p>
-    <p style="margin: 0 0 16px; color: rgba(0, 0, 0, 0.45); font-size: 12px">
+    <p style="margin: 0 0 16px; color: var(--s-color-text-tertiary); font-size: 12px">
       左侧固定 ID、姓名，右侧固定操作；横向滚动时固定列会保持可见。
     </p>
     <div style="max-width: 760px">

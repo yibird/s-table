@@ -43,7 +43,7 @@ const columns = [
             padding: '2px 6px',
             border: 'none',
             background: 'transparent',
-            color: '#1677ff',
+            color: 'var(--demo-primary-text)',
             cursor: 'pointer',
           },
           onClick: () => {

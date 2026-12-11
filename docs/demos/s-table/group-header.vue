@@ -186,7 +186,7 @@ const reportData: ReportData[] = [
 <template>
   <div style="margin-bottom: 32px">
     <p style="font-weight: 600; margin: 0 0 8px">示例 1：二级分组表头</p>
-    <p style="color: rgba(0, 0, 0, 0.45); margin: 0 0 12px; font-size: 13px">
+    <p style="color: var(--s-color-text-tertiary); margin: 0 0 12px; font-size: 13px">
       通过列配置的 <code>columns</code> 属性嵌套子列，父级列头自动跨列合并。
     </p>
     <STable bordered :columns="groupedColumns" :data-source="employees" />
@@ -194,7 +194,7 @@ const reportData: ReportData[] = [
 
   <div style="margin-bottom: 32px">
     <p style="font-weight: 600; margin: 0 0 8px">示例 2：三级分组表头</p>
-    <p style="color: rgba(0, 0, 0, 0.45); margin: 0 0 12px; font-size: 13px">
+    <p style="color: var(--s-color-text-tertiary); margin: 0 0 12px; font-size: 13px">
       支持多层嵌套，非叶子列头自动计算 colSpan 和 rowSpan。
     </p>
     <STable bordered :columns="deepGroupedColumns" :data-source="students" />
@@ -202,7 +202,7 @@ const reportData: ReportData[] = [
 
   <div style="margin-bottom: 32px">
     <p style="font-weight: 600; margin: 0 0 8px">示例 3：合并行（spanRows）</p>
-    <p style="color: rgba(0, 0, 0, 0.45); margin: 0 0 12px; font-size: 13px">
+    <p style="color: var(--s-color-text-tertiary); margin: 0 0 12px; font-size: 13px">
       使用 TanStack 原生 <code>spanRows</code> 合并相邻行，无需手动返回 <code>rowSpan: 0</code>。
     </p>
     <STable bordered :columns="mergeColumns" :data-source="mergeData" />
@@ -210,7 +210,7 @@ const reportData: ReportData[] = [
 
   <div style="margin-bottom: 32px">
     <p style="font-weight: 600; margin: 0 0 8px">示例 4：合并列（spanColumns）</p>
-    <p style="color: rgba(0, 0, 0, 0.45); margin: 0 0 12px; font-size: 13px">
+    <p style="color: var(--s-color-text-tertiary); margin: 0 0 12px; font-size: 13px">
       第一行"收入"列通过 <code>spanColumns</code> 返回 3 横跨 3 列，被覆盖单元格自动隐藏。
     </p>
     <STable bordered :columns="colSpanColumns" :data-source="reportData" />

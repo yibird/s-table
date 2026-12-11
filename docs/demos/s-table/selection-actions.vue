@@ -118,7 +118,7 @@ const clearSelection = () => {
 <style scoped>
 .selection-actions-demo {
   padding: 16px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--s-color-border);
   border-radius: 8px;
 }
 
@@ -142,7 +142,9 @@ const clearSelection = () => {
 }
 
 .selection-actions-toolbar button:disabled {
-  color: rgba(0, 0, 0, 0.25);
+  color: var(--vp-c-text-3);
+  border-color: var(--vp-c-divider);
+  background: var(--vp-c-bg-alt);
   cursor: not-allowed;
 }
 

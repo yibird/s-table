@@ -47,7 +47,7 @@ const clear = () => {
       <button type="button" @click="addRange">追加区间</button>
       <button type="button" @click="clear">清空</button>
     </div>
-    <p style="margin: 0 0 12px; color: #666">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary)">
       聚焦单元格后可使用 Ctrl/Cmd+A、Shift+方向键；区间：{{ rangeText || '无' }}
     </p>
     <STable

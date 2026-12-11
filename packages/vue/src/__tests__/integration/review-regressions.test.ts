@@ -1528,4 +1528,39 @@ describe('审查回归：右键菜单', () => {
     expect(menu.style.getPropertyValue('--s-primary-color')).toBe('#0f766e');
     expect(menu.style.getPropertyValue('--s-shadow-menu')).toBe('none');
   });
+
+  it('滚动位置未变化的迟到 scroll 事件不会关闭右键菜单', async () => {
+    const mounted = mountSTable<Row>(
+      {
+        columns: baseColumns,
+        dataSource: [
+          { id: 1, name: 'a' },
+          { id: 2, name: 'b' },
+        ],
+        rowKey: 'id',
+      },
+      { contextMenu: () => h('button', 'Action') }
+    );
+    app = mounted.app;
+    host = mounted.host;
+    await nextTick();
+
+    host
+      .querySelector<HTMLElement>('tbody tr.s-table-row')!
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await nextTick();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    expect(document.querySelector('.s-table-context-menu')).not.toBeNull();
+
+    // 打开前那次滚动迟到的 scroll 事件（位置未变）不应关闭菜单。
+    document.dispatchEvent(new Event('scroll'));
+    await nextTick();
+    expect(document.querySelector('.s-table-context-menu')).not.toBeNull();
+
+    // 真正发生位移的滚动仍然关闭菜单。
+    document.documentElement.scrollTop += 40;
+    document.dispatchEvent(new Event('scroll'));
+    await nextTick();
+    expect(document.querySelector('.s-table-context-menu')).toBeNull();
+  });
 });

@@ -117,6 +117,7 @@ export const useTableProvide = <TData extends RowData>(options: {
     isCellRangeDragging: cellRangeState.isCellRangeDragging,
     onCellRangeMousedown: cellRangeState.handleCellMouseDown,
     onCellRangeMouseenter: cellRangeState.handleCellMouseEnter,
+    onCellRangeFocus: cellRangeState.handleCellFocus,
     onCellRangeContextMenu: cellRangeState.handleCellContextMenu,
     onCellRangeSelectAll: cellRangeState.selectAllCellRange,
     onCellRangeMove: cellRangeState.moveCellRange,

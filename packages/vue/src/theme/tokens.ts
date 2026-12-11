@@ -47,6 +47,7 @@ export const THEME_VARIABLES = [
   '--s-color-text-tertiary',
   '--s-color-text-quaternary',
   '--s-color-text-icon',
+  '--s-color-icon-action',
   '--s-color-text-inverse',
   '--s-color-sort-icon',
   '--s-color-sort-icon-hover',

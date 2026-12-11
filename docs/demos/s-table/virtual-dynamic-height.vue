@@ -34,7 +34,7 @@ const preserveRow = shallowRef(true);
   <div class="demo-shell">
     <label style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px">
       <input v-model="preserveRow" type="checkbox" />
-      <span style="font-size: 13px; color: #666">
+      <span style="font-size: 13px; color: var(--s-color-text-secondary)">
         preserveRow：按 row.id 保留已测量行高，切换数据后减少跳动
       </span>
     </label>

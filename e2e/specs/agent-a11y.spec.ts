@@ -495,7 +495,7 @@ test.describe('ARIA 状态', () => {
 });
 
 test.describe('编辑焦点', () => {
-  test('单元格编辑 Enter 提交后焦点应回到单元格', async ({ page }) => {
+  test('单元格编辑 Enter 提交后焦点移动到下一行同列', async ({ page }) => {
     await openFixture(page, 'advanced');
     const scope = page.getByTestId('editing-table');
     const cell = scope.locator('.s-table-row[data-row-key="1"] td[data-column-id="name"]');
@@ -506,7 +506,11 @@ test.describe('编辑焦点', () => {
     await editor.fill('Ada Agent');
     await editor.press('Enter');
     await expect(cell).toContainText('Ada Agent');
-    await expect(cell, '提交后焦点应回到刚刚编辑的单元格').toBeFocused();
+    // 编辑文档约定：Enter = 提交并纵向移动到下一行同列（Shift+Enter 为上一行）。
+    await expect(
+      scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="name"]'),
+      '提交后焦点应纵向移动到下一行同列'
+    ).toBeFocused();
   });
 
   test('行编辑 Tab 移动编辑器，Enter/Escape 后焦点应恢复', async ({ page }) => {
@@ -527,8 +531,13 @@ test.describe('编辑焦点', () => {
     await editors.first().fill('Ada Tab');
     await editors.first().press('Enter');
     await expect(row).toContainText('Ada Tab');
+    // Enter 提交整行后焦点纵向移动到下一行同列（与单元格编辑的电子表格语义一致）。
     expect
-      .soft(await nameCell.evaluate((element) => element === document.activeElement))
+      .soft(
+        await scope
+          .locator('.s-table-row[data-row-key="2"] td[data-column-id="name"]')
+          .evaluate((element) => element === document.activeElement)
+      )
       .toBe(true);
 
     await row.dblclick();

@@ -326,7 +326,8 @@ const openDropdown = (position: 'first' | 'last' = 'first') => {
 const closeDropdown = (restoreFocus = false) => {
   isOpen.value = false;
   activeIndex.value = -1;
-  if (restoreFocus) nextTick(() => triggerRef.value?.focus());
+  // 归还焦点时禁止顺带滚动，避免关闭面板后视口被拉回触发器位置。
+  if (restoreFocus) nextTick(() => triggerRef.value?.focus({ preventScroll: true }));
 };
 
 const handleTriggerKeydown = (event: KeyboardEvent) => {

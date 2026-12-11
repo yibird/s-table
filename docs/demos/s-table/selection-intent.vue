@@ -59,7 +59,7 @@ const logSnapshot = () => {
       <button type="button" @click="clear">清空</button>
       <button type="button" @click="logSnapshot">打印快照</button>
     </div>
-    <p style="margin: 0 0 6px; color: #666; font-size: 13px">
+    <p style="margin: 0 0 6px; color: var(--s-color-text-secondary); font-size: 13px">
       {{ summary }}；intent 模式不会物化全量 key，只有当前已加载行能解析为记录。
     </p>
     <p v-if="snapshot" style="margin: 0 0 12px; color: #0958d9; font-size: 12px">{{ snapshot }}</p>
@@ -79,7 +79,7 @@ const logSnapshot = () => {
 <style scoped>
 .demo-shell {
   padding: 16px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--s-color-border);
   border-radius: 12px;
 }
 
@@ -92,9 +92,9 @@ const logSnapshot = () => {
 
 .demo-toolbar button {
   padding: 4px 12px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--s-color-border-control);
   border-radius: 4px;
-  background: #fff;
+  background: var(--s-color-bg-cell);
   cursor: pointer;
 }
 </style>

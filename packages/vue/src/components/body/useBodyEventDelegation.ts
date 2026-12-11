@@ -17,11 +17,13 @@ type BodyEventDelegationOptions<TData extends RowData> = {
   consumeDragClick?: (event: MouseEvent) => boolean;
   onCellRangeMousedown: (rowId: string, columnId: string, event: MouseEvent) => void;
   onCellRangeMouseenter: (rowId: string, columnId: string, event: MouseEvent) => void;
+  /** 焦点进入某个单元格时把框选锚点同步到该格（键盘 Tab 进入、程序化 focus 等场景）。 */
+  onCellRangeFocus?: (rowId: string, columnId: string) => void;
   onCellRangeContextMenu?: (rowId: string, columnId: string) => void;
   onCellRangeSelectAll?: () => void;
-  onCellRangeMove?: (direction: 'up' | 'down' | 'left' | 'right') => void;
-  onCellRangeExtend?: (direction: 'up' | 'down' | 'left' | 'right') => void;
-  onCellRangeExtendToEdge?: (direction: 'up' | 'down' | 'left' | 'right') => void;
+  onCellRangeMove?: (direction: CellRangeDirection) => void;
+  onCellRangeExtend?: (direction: CellRangeDirection) => void;
+  onCellRangeExtendToEdge?: (direction: CellRangeDirection) => void;
   onCellRangeClear?: () => void;
   /** Tab / Shift+Tab：移动到下一个 / 上一个单元格，返回 false 时交给浏览器离开表格。 */
   onTabNavigate?: (rowIndex: number, columnIndex: number, backwards: boolean) => boolean;
@@ -29,7 +31,7 @@ type BodyEventDelegationOptions<TData extends RowData> = {
   onBoundaryNavigate?: (
     rowIndex: number,
     columnIndex: number,
-    direction: 'up' | 'down' | 'left' | 'right'
+    direction: CellRangeDirection
   ) => boolean;
   /** 电子表格键盘进入编辑（F2 / Enter / 直接输入可见字符）；返回 true 表示已接管事件。 */
   onStartKeyboardEdit?: (
@@ -59,7 +61,30 @@ const ROW_SELECTOR = '.s-table-row[data-row-index]';
 const CELL_SELECTOR = 'td.s-table-cell[data-column-id]';
 const INTERACTIVE_SELECTOR =
   'button,input,select,textarea,option,[contenteditable="true"],.s-checkbox-wrapper,.s-radio-wrapper,.s-table-drag-handle,[draggable="true"]';
-const ARROW_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
+
+/** 框选 / 键盘导航共用的四个方向；TanStack 与 DOM 寻路都消费同一套字面量。 */
+type CellRangeDirection = 'up' | 'down' | 'left' | 'right';
+
+/**
+ * 方向键到方向名的唯一映射表。
+ * 旧实现把同一组三元表达式在三个位置各写一遍，改方向语义容易漏改；
+ * 现在所有方向判定都从这里取，值类型显式包含 `undefined`，
+ * 让「非方向键」在类型层面就是可见的分支，而不是靠 `ARROW_KEYS` 集合二次判断。
+ */
+const ARROW_KEY_DIRECTIONS: Readonly<Record<string, CellRangeDirection | undefined>> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+};
+
+/** 读取方向键对应的方向名；非方向键返回 undefined。 */
+const getArrowDirection = (key: string): CellRangeDirection | undefined =>
+  ARROW_KEY_DIRECTIONS[key];
+
+/** 事件未携带 Ctrl / Cmd / Alt 修饰键（电子表格快捷键的基础前提）。 */
+const hasNoCommandModifier = (event: KeyboardEvent) =>
+  !event.ctrlKey && !event.metaKey && !event.altKey;
 
 /**
  * 从事件目标向 tbody 方向单次向上遍历，找到第一个匹配选择器的元素，
@@ -245,6 +270,24 @@ export const useBodyEventDelegation = <TData extends RowData>(
     if (hit) options.onRowDragOver(hit.index, event);
   };
 
+  /**
+   * 键盘 Tab 进入表格、或调用方用 `focus()` 直接聚焦某个单元格时，DOM 焦点会先于
+   * TanStack 框选状态移动。若两者不一致，方向键会以「旧锚点」为基准移动，表现为
+   * 焦点与高亮分叉（按右方向键后焦点跳到上一次选区附近）。
+   * 这里在 focusin 时把锚点收敛到当前聚焦格，保证方向键始终相对可见焦点移动。
+   */
+  const handleBodyFocusin = (event: FocusEvent) => {
+    if (!options.getCellRangeEnabled() || !options.getKeyboardNavigation()) return;
+    const cell = getEventCell(event);
+    if (!cell) return;
+    // 只处理「单元格本体」获得焦点：勾选框、行内编辑器、操作按钮等交互控件
+    // 有自己的语义，不应因为获得焦点就重置框选。
+    if (event.target !== cell.cellElement) return;
+    const focused = options.getFocusedCell?.();
+    if (focused && focused.rowId === cell.row.id && focused.columnId === cell.columnId) return;
+    options.onCellRangeFocus?.(cell.row.id, cell.columnId);
+  };
+
   const handleBodyHoverBoundary = (
     event: MouseEvent,
     rowEvent: 'rowMouseEnter' | 'rowMouseLeave',
@@ -280,100 +323,166 @@ export const useBodyEventDelegation = <TData extends RowData>(
   const handleBodyMouseout = (event: MouseEvent) =>
     handleBodyHoverBoundary(event, 'rowMouseLeave', 'cellMouseLeave', false);
 
-  const handleBodyKeydown = (event: KeyboardEvent) => {
-    const cell = getEventCell(event);
-    if (!cell) return;
-    options.emit('cellKeyDown', cell.row, cell.columnId, cell.index, cell.columnIndex, event);
-    if (event.defaultPrevented) return;
-    if (!options.getKeyboardNavigation()) return;
-    // 单元格内部的按钮、输入框和业务编辑器拥有自己的键盘交互。
-    if (event.target !== cell.cellElement || cell.cellElement.isContentEditable) return;
+  /** 沿同一行向指定方向查找下一个可聚焦单元格（跳过无 tabindex 的占位格）。 */
+  const stepSiblingCell = (cell: Element, direction: 'left' | 'right'): Element | null => {
+    let candidate: Element | null =
+      direction === 'left' ? cell.previousElementSibling : cell.nextElementSibling;
+    while (candidate && !candidate.matches('td[data-column-id][tabindex]')) {
+      candidate =
+        direction === 'left' ? candidate.previousElementSibling : candidate.nextElementSibling;
+    }
+    return candidate;
+  };
 
-    // 电子表格键盘编辑入口：F2 / Enter 保留原值编辑，Delete / Backspace 清空，
-    // 直接键入可见字符覆写进入编辑（仅在非修饰键、非组合输入法且单元格允许键盘编辑时生效）。
-    if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-      if (event.key === 'F2' || event.key === 'Enter') {
-        if (options.onStartKeyboardEdit?.(cell.row, cell.columnId)) {
-          event.preventDefault();
-          return;
-        }
-      } else if (event.key === 'Delete' || event.key === 'Backspace') {
-        if (options.onClearKeyboardEdit?.(cell.row, cell.columnId)) {
-          event.preventDefault();
-          return;
-        }
-      } else if (event.key.length === 1 && !event.isComposing && event.key !== ' ') {
-        if (options.onStartKeyboardEdit?.(cell.row, cell.columnId, event.key)) {
-          event.preventDefault();
-          return;
-        }
+  /** 沿 tbody 向指定方向查找下一个数据行（跳过非 `.s-table-row` 的辅助行）。 */
+  const stepSiblingRow = (row: Element, direction: 'up' | 'down'): Element | null => {
+    let candidate: Element | null =
+      direction === 'up' ? row.previousElementSibling : row.nextElementSibling;
+    while (candidate && !candidate.matches('tr.s-table-row')) {
+      candidate =
+        direction === 'up' ? candidate.previousElementSibling : candidate.nextElementSibling;
+    }
+    return candidate;
+  };
+
+  /** 横向寻路：优先走 DOM 兄弟节点，索引不连续时判定为跨虚拟窗口。 */
+  const findHorizontalNeighbor = (
+    current: HTMLTableCellElement,
+    direction: 'left' | 'right',
+    currentColumnIndex: number
+  ): Element | null => {
+    const candidate = stepSiblingCell(current, direction);
+    // 横向虚拟化时窗口外列不在 DOM 中，DOM 相邻节点可能直接是左右固定列。
+    // 索引不连续说明中间还有未渲染列，应交给表格层滚动并重新聚焦，避免整段跳过。
+    if (candidate && Number.isFinite(currentColumnIndex)) {
+      const candidateColumnIndex = Number((candidate as HTMLElement).dataset.colIndex);
+      if (
+        Number.isFinite(candidateColumnIndex) &&
+        Math.abs(candidateColumnIndex - currentColumnIndex) > 1
+      ) {
+        return null;
       }
     }
+    return candidate;
+  };
 
-    if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
-      if (options.getCellRangeEnabled()) {
-        if (options.onTabNavigate?.(cell.index, cell.columnIndex, event.shiftKey))
-          event.preventDefault();
-      } else if (
-        !event.shiftKey &&
-        cell.cellElement ===
-          (event.currentTarget as HTMLElement).querySelector('td[data-column-id][tabindex]')
-      ) {
-        // 从滚动容器进入时已聚焦首格；普通表格继续访问被跳过的表头控件，不逐格拦截 Tab。
-        const headerControl = cell.cellElement
-          .closest('table')
-          ?.tHead?.querySelector<HTMLElement>(
-            'button:not(:disabled), [tabindex="0"], input:not(:disabled), a[href]'
-          );
-        if (headerControl) {
-          event.preventDefault();
-          headerControl.focus();
-        }
+  /** 纵向寻路：先按 `data-row-index` 精确定位，缺失时退回 DOM 兄弟行。 */
+  const findVerticalNeighbor = (
+    bodyElement: HTMLElement | null,
+    current: HTMLTableCellElement,
+    currentRow: Element,
+    direction: 'up' | 'down'
+  ): Element | null => {
+    const currentRowIndex = Number(currentRow.getAttribute('data-row-index'));
+    const delta = direction === 'up' ? -1 : 1;
+    const indexedRow: Element | null = Number.isInteger(currentRowIndex)
+      ? (bodyElement?.querySelector(
+          `tr.s-table-row[data-row-index="${currentRowIndex + delta}"]`
+        ) ?? null)
+      : null;
+    const nextRow = indexedRow ?? stepSiblingRow(currentRow, direction);
+    const columnId = current.dataset.columnId;
+    if (!columnId) return null;
+    return (
+      nextRow?.querySelector(
+        `td[data-column-id="${escapeCssAttributeValue(columnId)}"][tabindex]`
+      ) ?? null
+    );
+  };
+
+  /**
+   * 电子表格键盘编辑入口：F2 / Enter 保留原值编辑，Delete / Backspace 清空，
+   * 直接键入可见字符覆写进入编辑（仅在非修饰键、非组合输入法且单元格允许键盘编辑时生效）。
+   * 返回 true 表示已接管事件。
+   */
+  const tryStartKeyboardEdit = (event: KeyboardEvent, cell: EventCellHit<TData>): boolean => {
+    if (!hasNoCommandModifier(event)) return false;
+    if (event.key === 'F2' || event.key === 'Enter') {
+      return Boolean(options.onStartKeyboardEdit?.(cell.row, cell.columnId));
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      return Boolean(options.onClearKeyboardEdit?.(cell.row, cell.columnId));
+    }
+    // 单字符键（排除空格，避免吞掉页面滚动）以该字符作为初始值覆写进入编辑。
+    if (event.key.length === 1 && !event.isComposing && event.key !== ' ') {
+      return Boolean(options.onStartKeyboardEdit?.(cell.row, cell.columnId, event.key));
+    }
+    return false;
+  };
+
+  /**
+   * Tab / Shift+Tab 处理。
+   * 框选模式下逐格接管；普通表格只在焦点仍停在首格时把 Tab 交还表头控件，
+   * 不逐格拦截 Tab，保证表头控件仍可被键盘访问。
+   */
+  const handleTabKey = (event: KeyboardEvent, cell: EventCellHit<TData>) => {
+    if (!hasNoCommandModifier(event)) return;
+    if (options.getCellRangeEnabled()) {
+      if (options.onTabNavigate?.(cell.index, cell.columnIndex, event.shiftKey)) {
+        event.preventDefault();
       }
       return;
     }
+    if (event.shiftKey) return;
+    const bodyElement = event.currentTarget as HTMLElement;
+    // 从滚动容器进入时已聚焦首格；只有仍停在首格才把焦点交还表头。
+    if (cell.cellElement !== bodyElement.querySelector('td[data-column-id][tabindex]')) return;
+    const headerControl = cell.cellElement
+      .closest('table')
+      ?.tHead?.querySelector<HTMLElement>(
+        'button:not(:disabled), [tabindex="0"], input:not(:disabled), a[href]'
+      );
+    if (!headerControl) return;
+    event.preventDefault();
+    headerControl.focus();
+  };
 
-    // 框选快捷键：Ctrl/Cmd+A、Escape、方向键移动 / 扩展 / 延伸到边界。
-    if (options.getCellRangeEnabled()) {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a') {
-        event.preventDefault();
-        options.onCellRangeSelectAll?.();
-        return;
-      }
-      if (event.key === 'Escape') {
-        options.onCellRangeClear?.();
-        return;
-      }
-      if (ARROW_KEYS.has(event.key)) {
-        const direction =
-          event.key === 'ArrowUp'
-            ? 'up'
-            : event.key === 'ArrowDown'
-              ? 'down'
-              : event.key === 'ArrowLeft'
-                ? 'left'
-                : 'right';
-        if (event.shiftKey) {
-          event.preventDefault();
-          if (event.ctrlKey || event.metaKey) {
-            options.onCellRangeExtendToEdge?.(direction);
-          } else {
-            options.onCellRangeExtend?.(direction);
-          }
-          syncBodyCellFocus(event.currentTarget as HTMLElement | null);
-          return;
-        }
-        if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-          options.onCellRangeMove?.(direction);
-          if (syncBodyCellFocus(event.currentTarget as HTMLElement | null)) {
-            event.preventDefault();
-            return;
-          }
-        }
-      }
+  /**
+   * 框选快捷键：Ctrl/Cmd+A 全选、Escape 清除、方向键移动 / 扩展 / 延伸到边界。
+   * 返回 true 表示事件已被接管，调用方不应再走 DOM 方向键寻路。
+   */
+  const handleCellRangeShortcut = (event: KeyboardEvent): boolean => {
+    if (!options.getCellRangeEnabled()) return false;
+    const bodyElement = event.currentTarget as HTMLElement | null;
+
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      options.onCellRangeSelectAll?.();
+      return true;
+    }
+    if (event.key === 'Escape') {
+      options.onCellRangeClear?.();
+      return true;
     }
 
-    if (!ARROW_KEYS.has(event.key)) return;
+    const direction = getArrowDirection(event.key);
+    if (!direction) return false;
+
+    if (event.shiftKey) {
+      event.preventDefault();
+      if (event.ctrlKey || event.metaKey) options.onCellRangeExtendToEdge?.(direction);
+      else options.onCellRangeExtend?.(direction);
+      syncBodyCellFocus(bodyElement);
+      return true;
+    }
+    if (hasNoCommandModifier(event)) {
+      options.onCellRangeMove?.(direction);
+      // 焦点同步失败（目标格尚未渲染）时返回 false，交给 DOM 寻路 / 边界导航兜底。
+      if (syncBodyCellFocus(bodyElement)) {
+        event.preventDefault();
+        return true;
+      }
+    }
+    return false;
+  };
+
+  /**
+   * 纯 DOM 方向键寻路（未启用框选、或框选无法同步焦点时的兜底）。
+   * 找不到相邻 DOM 时交给 `onBoundaryNavigate` 让表格层滚动并重新聚焦。
+   */
+  const handleArrowDomNavigation = (event: KeyboardEvent) => {
+    const direction = getArrowDirection(event.key);
+    if (!direction) return;
 
     const current = findOwnedElement<HTMLTableCellElement>(
       event.target,
@@ -382,56 +491,18 @@ export const useBodyEventDelegation = <TData extends RowData>(
     );
     const currentRow = current?.closest('tr.s-table-row');
     if (!current || !currentRow) return;
+
     const currentColumnIndex = Number(current.dataset.colIndex);
-    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-    let candidate: Element | null = null;
-    if (horizontal) {
-      candidate =
-        event.key === 'ArrowLeft' ? current.previousElementSibling : current.nextElementSibling;
-      while (candidate && !candidate.matches('td[data-column-id][tabindex]')) {
-        candidate =
-          event.key === 'ArrowLeft'
-            ? candidate.previousElementSibling
-            : candidate.nextElementSibling;
-      }
-      // 横向虚拟化时窗口外列不在 DOM 中，DOM 相邻节点可能直接是左右固定列。
-      // 索引不连续说明中间还有未渲染列，应交给表格层滚动并重新聚焦，避免整段跳过。
-      if (candidate && Number.isFinite(currentColumnIndex)) {
-        const candidateColumnIndex = Number((candidate as HTMLElement).dataset.colIndex);
-        if (
-          Number.isFinite(candidateColumnIndex) &&
-          Math.abs(candidateColumnIndex - currentColumnIndex) > 1
-        ) {
-          candidate = null;
-        }
-      }
-    } else {
-      const currentRowIndex = Number(currentRow.getAttribute('data-row-index'));
-      const delta = event.key === 'ArrowUp' ? -1 : 1;
-      const bodyElement = event.currentTarget as HTMLElement | null;
-      let nextRow: Element | null = Number.isInteger(currentRowIndex)
-        ? (bodyElement?.querySelector(
-            `tr.s-table-row[data-row-index="${currentRowIndex + delta}"]`
-          ) ?? null)
-        : null;
-      if (!nextRow) {
-        nextRow =
-          event.key === 'ArrowUp'
-            ? currentRow.previousElementSibling
-            : currentRow.nextElementSibling;
-        while (nextRow && !nextRow.matches('tr.s-table-row')) {
-          nextRow =
-            event.key === 'ArrowUp' ? nextRow.previousElementSibling : nextRow.nextElementSibling;
-        }
-      }
-      const columnId = current.dataset.columnId;
-      if (columnId) {
-        candidate =
-          nextRow?.querySelector(
-            `td[data-column-id="${escapeCssAttributeValue(columnId)}"][tabindex]`
-          ) ?? null;
-      }
-    }
+    const candidate =
+      direction === 'left' || direction === 'right'
+        ? findHorizontalNeighbor(current, direction, currentColumnIndex)
+        : findVerticalNeighbor(
+            event.currentTarget as HTMLElement | null,
+            current,
+            currentRow,
+            direction
+          );
+
     const focusTarget = candidate?.matches('[tabindex]') ? (candidate as HTMLElement) : undefined;
     if (!focusTarget) {
       // 虚拟滚动下相邻行/列可能不在 DOM 中，交给表格层滚动并重新聚焦。
@@ -440,17 +511,7 @@ export const useBodyEventDelegation = <TData extends RowData>(
       if (
         Number.isFinite(rowIndex) &&
         Number.isFinite(columnIndex) &&
-        options.onBoundaryNavigate?.(
-          rowIndex,
-          columnIndex,
-          event.key === 'ArrowUp'
-            ? 'up'
-            : event.key === 'ArrowDown'
-              ? 'down'
-              : event.key === 'ArrowLeft'
-                ? 'left'
-                : 'right'
-        )
+        options.onBoundaryNavigate?.(rowIndex, columnIndex, direction)
       ) {
         event.preventDefault();
       }
@@ -460,11 +521,37 @@ export const useBodyEventDelegation = <TData extends RowData>(
     focusTarget.focus();
   };
 
+  /**
+   * 单元格键盘总入口。按「业务回调 → 键盘编辑 → Tab → 框选快捷键 → DOM 寻路」顺序短路，
+   * 每一段职责独立成函数，避免在单个处理器里堆叠多层嵌套。
+   */
+  const handleBodyKeydown = (event: KeyboardEvent) => {
+    const cell = getEventCell(event);
+    if (!cell) return;
+    options.emit('cellKeyDown', cell.row, cell.columnId, cell.index, cell.columnIndex, event);
+    if (event.defaultPrevented) return;
+    if (!options.getKeyboardNavigation()) return;
+    // 单元格内部的按钮、输入框和业务编辑器拥有自己的键盘交互。
+    if (event.target !== cell.cellElement || cell.cellElement.isContentEditable) return;
+
+    if (tryStartKeyboardEdit(event, cell)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === 'Tab') {
+      handleTabKey(event, cell);
+      return;
+    }
+    if (handleCellRangeShortcut(event)) return;
+    handleArrowDomNavigation(event);
+  };
+
   return {
     handleBodyClick,
     handleBodyContextmenu,
     handleBodyDblclick,
     handleBodyDragover,
+    handleBodyFocusin,
     handleBodyKeydown,
     handleBodyMousedown,
     handleBodyMouseout,

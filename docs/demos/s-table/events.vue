@@ -74,7 +74,7 @@ const onRow = (name: string, payload: STableRowEvent<Ticket, MouseEvent>) => {
   min-height: 100px;
   margin: 12px 0 0;
   padding: 10px 10px 10px 32px;
-  border-left: 3px solid #1677ff;
+  border-left: 3px solid var(--s-primary-color);
   background: var(--vp-c-bg-soft, #f6f7f9);
   color: var(--vp-c-text-2, #555);
   font:

@@ -163,7 +163,8 @@ const formatRange = (range: STableCellRange | null): string => {
 <style scoped>
 .range-info {
   padding: 8px 12px;
-  background-color: #f5f5f5;
+  background-color: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
   border-radius: 6px;
   font-size: 13px;
   margin-bottom: 12px;

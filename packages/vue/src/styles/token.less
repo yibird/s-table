@@ -73,9 +73,14 @@
   /// 次文本色
   --s-color-text-secondary: rgba(0, 0, 0, 0.65);
   /// 辅助文本色（空状态、展开触发器、拖拽句柄等）
-  --s-color-text-tertiary: rgba(0, 0, 0, 0.48);
-  /// 图标色（排序图标、过滤 / 搜索触发器默认态）
+  /// 0.48 在 #fff 上只有 3.7:1，低于 AA 4.5；提到 0.56 后白底 4.8:1、#fafafa 表头 4.6:1。
+  --s-color-text-tertiary: rgba(0, 0, 0, 0.56);
+  /// 图标色（控件内部：勾选框对勾、下拉箭头、清空按钮等）
   --s-color-text-icon: #bfbfbf;
+  /// 表头功能图标默认色（过滤 / 搜索 / 列菜单 / 选择列下拉触发器）
+  /// 需满足 WCAG 1.4.11 的 3:1 非文本对比度：这些是功能入口，`--s-color-text-icon`
+  /// 在 #fafafa 表头上仅 1.9:1，用户几乎看不到入口。悬停态沿用 `--s-color-text`。
+  --s-color-icon-action: #8c8c8c;
   /// 反色文本（主色 / 错误色实心按钮）
   --s-color-text-inverse: #fff;
   /// 排序图标默认 / hover 色
@@ -188,6 +193,8 @@
   --s-color-text-secondary: rgba(255, 255, 255, 0.68);
   --s-color-text-tertiary: rgba(255, 255, 255, 0.56);
   --s-color-text-icon: #8c8c8c;
+  // 暗色表头（#1d1d1d）上 #8c8c8c 已达 4.9:1，与浅色收敛到同一档即可。
+  --s-color-icon-action: #8c8c8c;
   --s-color-sort-icon: #8c8c8c;
   --s-color-sort-icon-hover: #d9d9d9;
 

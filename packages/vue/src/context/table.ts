@@ -77,6 +77,8 @@ export interface TableBodyContext<TData extends RowData = RowData> {
   isCellRangeDragging: Readonly<Ref<boolean>>;
   onCellRangeMousedown: (rowId: string, columnId: string, event: MouseEvent) => void;
   onCellRangeMouseenter: (rowId: string, columnId: string, event?: MouseEvent) => void;
+  /** 焦点进入单元格时收敛框选锚点，保证方向键相对可见焦点移动。 */
+  onCellRangeFocus: (rowId: string, columnId: string) => void;
   onCellRangeContextMenu: (rowId: string, columnId: string) => void;
   onCellRangeSelectAll: () => void;
   onCellRangeMove: (direction: 'up' | 'down' | 'left' | 'right') => void;

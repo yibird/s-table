@@ -300,3 +300,40 @@ describe('框选键盘与多区间 API', () => {
     expect(text).toBe('1|a;2|b');
   });
 });
+
+describe('框选锚点与 DOM 焦点收敛', () => {
+  it('直接 focus() 单元格后方向键以该格为基准移动', async () => {
+    const instance = await mount();
+    const first = cellAt(0, 0);
+    first.focus();
+    await nextTick();
+    // focusin 已把锚点收敛到焦点格，方向键应相对该格移动而不是沿用旧选区。
+    expect(instance.getCellRange()).toEqual({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
+
+    instance.setCellRange({ startRow: 1, startCol: 1, endRow: 1, endCol: 1 });
+    await nextTick();
+    // 先移出焦点再重新聚焦，才能触发 focusin（对已聚焦元素调用 focus() 不会派发事件）。
+    first.blur();
+    first.focus();
+    await nextTick();
+    expect(instance.getCellRange()).toEqual({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
+  });
+
+  it('聚焦行内交互控件不会重置框选', async () => {
+    const instance = await mount();
+    instance.setCellRange({ startRow: 0, startCol: 0, endRow: 1, endCol: 1 });
+    await nextTick();
+
+    const button = document.createElement('button');
+    cellAt(1, 0).appendChild(button);
+    button.focus();
+    await nextTick();
+
+    expect(instance.getCellRange()).toEqual({
+      startRow: 0,
+      startCol: 0,
+      endRow: 1,
+      endCol: 1,
+    });
+  });
+});

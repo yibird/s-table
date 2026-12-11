@@ -167,7 +167,7 @@ const combinedColumns: STableColumn<Employee>[] = [
     <p style="font-weight: 600; margin: 0 0 8px">
       示例 1：基础列搜索（search: true，默认文本包含匹配）
     </p>
-    <p style="color: rgba(0, 0, 0, 0.45); margin: 0 0 12px; font-size: 13px">
+    <p style="color: var(--s-color-text-tertiary); margin: 0 0 12px; font-size: 13px">
       姓名和部门列启用了搜索，点击搜索图标输入关键词，按 Enter 或点击搜索按钮过滤。
     </p>
     <STable bordered :columns="basicColumns" :data-source="dataSource" />
@@ -175,7 +175,7 @@ const combinedColumns: STableColumn<Employee>[] = [
 
   <div style="margin-bottom: 32px">
     <p style="font-weight: 600; margin: 0 0 8px">示例 2：自定义搜索函数（同时匹配姓名和邮箱）</p>
-    <p style="color: rgba(0, 0, 0, 0.45); margin: 0 0 12px; font-size: 13px">
+    <p style="color: var(--s-color-text-tertiary); margin: 0 0 12px; font-size: 13px">
       在姓名列搜索时，同时匹配邮箱字段，例如搜索 "example" 会显示所有行。
     </p>
     <STable bordered :columns="customColumns" :data-source="dataSource" />
@@ -183,7 +183,7 @@ const combinedColumns: STableColumn<Employee>[] = [
 
   <div style="margin-bottom: 32px">
     <p style="font-weight: 600; margin: 0 0 8px">示例 3：搜索 + 排序 + 过滤 联合使用</p>
-    <p style="color: rgba(0, 0, 0, 0.45); margin: 0 0 12px; font-size: 13px">
+    <p style="color: var(--s-color-text-tertiary); margin: 0 0 12px; font-size: 13px">
       姓名列同时支持搜索和排序，部门列同时支持搜索和过滤。数据管道顺序：搜索 → 过滤 → 排序。
     </p>
     <STable bordered :columns="combinedColumns" :data-source="dataSource" />

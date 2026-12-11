@@ -13,7 +13,7 @@ const columns: STableColumn<UserRecord>[] = [
   {
     id: 'name',
     accessorKey: 'name',
-    header: () => h('span', { style: 'color: #1677ff' }, '用户信息'),
+    header: () => h('span', { style: 'color: var(--demo-primary-strong)' }, '用户信息'),
     cell: ({ row }) => h('strong', row.original.name),
   },
   {
@@ -25,7 +25,7 @@ const columns: STableColumn<UserRecord>[] = [
         'span',
         {
           style:
-            'display:inline-block;padding:2px 8px;border-radius:999px;background:#f0f5ff;color:#1677ff;',
+            'display:inline-block;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--s-primary-color) 10%, var(--s-color-bg-cell));color:var(--demo-primary-strong);',
         },
         row.original.role
       ),

@@ -152,7 +152,7 @@ const handleFilterChange = ({
 <template>
   <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
     <p style="margin: 0 0 12px; font-weight: 600">服务端数据模式（过滤 + 排序 + 分页）</p>
-    <p style="margin: 0 0 12px; font-size: 13px; color: #666">
+    <p style="margin: 0 0 12px; font-size: 13px; color: var(--s-color-text-secondary)">
       200 条数据，通过 <code>manual-pagination</code> / <code>manual-sorting</code> /
       <code>manual-filtering</code> 模式模拟服务端请求
     </p>
@@ -176,7 +176,7 @@ const handleFilterChange = ({
         style="
           padding: 6px 16px;
           color: #fff;
-          background-color: #1677ff;
+          background-color: var(--s-primary-color);
           border: none;
           border-radius: 6px;
           cursor: pointer;
@@ -185,7 +185,7 @@ const handleFilterChange = ({
       >
         搜索
       </button>
-      <span v-if="loading" style="color: #1677ff; font-size: 13px">加载中...</span>
+      <span v-if="loading" style="color: var(--demo-primary-text); font-size: 13px">加载中...</span>
     </div>
 
     <STable

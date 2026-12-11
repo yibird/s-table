@@ -99,7 +99,7 @@ const disabledExpandable: STableExpandable<UserData> = {
 </script>
 
 <template>
-  <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
+  <div style="padding: 16px; border: 1px dashed var(--s-color-border); border-radius: 12px">
     <p style="margin: 0 0 12px; font-weight: 600">1. 基础展开（点击箭头展开/收起）</p>
     <STable
       :columns="columns"
@@ -109,10 +109,14 @@ const disabledExpandable: STableExpandable<UserData> = {
       @expand-change="handleBasicExpandChange"
     >
       <template #expandedRowRender="{ record }">
-        <div style="padding: 8px 16px; background: #fff; border-radius: 6px">
-          <p style="margin: 0; font-weight: 600; color: #1677ff">{{ record.name }} 的详细信息</p>
-          <p style="margin: 8px 0 0; color: rgba(0, 0, 0, 0.65)">{{ record.description }}</p>
-          <p style="margin: 8px 0 0; color: rgba(0, 0, 0, 0.45); font-size: 12px">
+        <div style="padding: 8px 16px; background: var(--s-color-bg-cell); border-radius: 6px">
+          <p style="margin: 0; font-weight: 600; color: var(--demo-primary-text)">
+            {{ record.name }} 的详细信息
+          </p>
+          <p style="margin: 8px 0 0; color: var(--s-color-text-secondary)">
+            {{ record.description }}
+          </p>
+          <p style="margin: 8px 0 0; color: var(--s-color-text-tertiary); font-size: 12px">
             地址：{{ record.address }} | 年龄：{{ record.age }}
           </p>
         </div>
@@ -121,7 +125,14 @@ const disabledExpandable: STableExpandable<UserData> = {
 
     <p style="margin: 24px 0 12px; font-weight: 600">
       2. 受控展开
-      <span style="margin-left: 12px; font-weight: 400; font-size: 13px; color: #888">
+      <span
+        style="
+          margin-left: 12px;
+          font-weight: 400;
+          font-size: 13px;
+          color: var(--s-color-text-tertiary);
+        "
+      >
         已展开：{{ expandedKeys.join(', ') || '无' }}
       </span>
     </p>
@@ -132,9 +143,9 @@ const disabledExpandable: STableExpandable<UserData> = {
         style="
           padding: 4px 12px;
           cursor: pointer;
-          border: 1px solid #1677ff;
+          border: 1px solid var(--s-primary-color);
           border-radius: 4px;
-          background: #1677ff;
+          background: var(--s-primary-color);
           color: #fff;
         "
       >
@@ -146,9 +157,9 @@ const disabledExpandable: STableExpandable<UserData> = {
         style="
           padding: 4px 12px;
           cursor: pointer;
-          border: 1px solid #d9d9d9;
+          border: 1px solid var(--s-color-border-control);
           border-radius: 4px;
-          background: #fff;
+          background: var(--s-color-bg-cell);
         "
       >
         全部收起
@@ -162,8 +173,8 @@ const disabledExpandable: STableExpandable<UserData> = {
       row-key="id"
     >
       <template #expandedRowRender="{ record }">
-        <div style="padding: 8px 16px; background: #fff; border-radius: 6px">
-          <p style="margin: 0; color: rgba(0, 0, 0, 0.65)">{{ record.description }}</p>
+        <div style="padding: 8px 16px; background: var(--s-color-bg-cell); border-radius: 6px">
+          <p style="margin: 0; color: var(--s-color-text-secondary)">{{ record.description }}</p>
         </div>
       </template>
     </STable>
@@ -177,8 +188,8 @@ const disabledExpandable: STableExpandable<UserData> = {
       @expand-change="handleSingleExpandChange"
     >
       <template #expandedRowRender="{ record }">
-        <div style="padding: 8px 16px; background: #fff; border-radius: 6px">
-          <p style="margin: 0; color: rgba(0, 0, 0, 0.65)">{{ record.description }}</p>
+        <div style="padding: 8px 16px; background: var(--s-color-bg-cell); border-radius: 6px">
+          <p style="margin: 0; color: var(--s-color-text-secondary)">{{ record.description }}</p>
         </div>
       </template>
     </STable>
@@ -191,8 +202,8 @@ const disabledExpandable: STableExpandable<UserData> = {
       row-key="id"
     >
       <template #expandedRowRender="{ record }">
-        <div style="padding: 8px 16px; background: #fff; border-radius: 6px">
-          <p style="margin: 0; color: rgba(0, 0, 0, 0.65)">{{ record.description }}</p>
+        <div style="padding: 8px 16px; background: var(--s-color-bg-cell); border-radius: 6px">
+          <p style="margin: 0; color: var(--s-color-text-secondary)">{{ record.description }}</p>
         </div>
       </template>
     </STable>

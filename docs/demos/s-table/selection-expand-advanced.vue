@@ -37,7 +37,7 @@ const rowSelection = {
 
 <template>
   <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
-    <p style="margin: 0 0 12px; color: #666">
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary)">
       checkStrictly=false 父子联动；hideDefaultSelections 隐藏内置动作；自定义展开图标。
     </p>
     <STable
@@ -54,6 +54,8 @@ const rowSelection = {
       }"
       :pagination="false"
     />
-    <p style="margin: 12px 0 0; color: #666">选中：{{ selectedKeys.join(', ') || '无' }}</p>
+    <p style="margin: 12px 0 0; color: var(--s-color-text-secondary)">
+      选中：{{ selectedKeys.join(', ') || '无' }}
+    </p>
   </div>
 </template>

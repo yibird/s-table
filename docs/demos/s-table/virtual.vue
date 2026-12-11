@@ -89,7 +89,7 @@ const changeMode = (nextMode: VirtualMode, rows: number) => {
 .virtual-mode {
   min-height: 32px;
   padding: 4px 12px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--s-color-text-secondary);
   font: inherit;
   border: 0;
   border-right: 1px solid #d9d9d9;
@@ -103,7 +103,7 @@ const changeMode = (nextMode: VirtualMode, rows: number) => {
 
 .virtual-mode.active {
   color: #fff;
-  background: #1677ff;
+  background: var(--s-primary-color);
 }
 
 .expanded-content {

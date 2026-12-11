@@ -769,8 +769,10 @@
 
     // 顶部固定行直接由自身 1px border-bottom 承载分隔线，避免 inset + 隐藏底边产生 1px 缝隙；
     // 连续多条顶部固定行之间保持次级网格线，仅末条与滚动区交界处使用主分隔线。
+    // 边界线取控件描边色（比普通行网格线深一档）：固定行脱离了原排序位置，
+    // 若与普通行同色，用户会误读为「行顺序错乱」而不是「该行被固定」。
     .@{prefix}-row-pinned-top .@{prefix}-cell {
-      border-bottom-color: var(--s-color-border);
+      border-bottom-color: var(--s-color-border-control);
     }
 
     .@{prefix}-row-pinned-top:has(+ .@{prefix}-row-pinned-top) .@{prefix}-cell {
@@ -781,7 +783,7 @@
     // 无论静止、触底还是滚至行边界均严格保持单条 1px（不与普通行底边框叠成 2px）；
     // 连续多条底部固定行之间直接复用上一条固定行的 border-bottom。
     .@{prefix}-row-pinned-bottom .@{prefix}-cell {
-      --s-shadow-pinned-row: 0 -1px 0 var(--s-color-border);
+      --s-shadow-pinned-row: 0 -1px 0 var(--s-color-border-control);
     }
 
     .@{prefix}-row-pinned-bottom + .@{prefix}-row-pinned-bottom .@{prefix}-cell {
@@ -1398,7 +1400,11 @@
   // 表头单元格标题区域
   .s-table-cell-title {
     flex: 1;
-    min-width: 0;
+    // 保底宽度取 min-content（最长单词宽度）：表头 th 继承了 overflow-wrap:anywhere，
+    // 在 flex:1 + min-width:0 下标题会被压到比单个单词还窄，把「Score」断成「Scor / e」，
+    // 表头行高随之翻倍（large 尺寸实测 75.2px vs 数据行 50.6px）。
+    // 保留 min-content 后窄列表头按整词换行，仍放不下时才在词内断行。
+    min-width: min-content;
 
     &-sortable {
       cursor: pointer;
@@ -1411,10 +1417,12 @@
       }
     }
 
+    // 省略模式由列配置显式开启：此时标题按单行截断，不参与换行计算。
     &-ellipsis {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      min-width: 0;
     }
   }
 
@@ -1491,7 +1499,8 @@
     border: none;
     border-radius: var(--s-radius-sm);
     background: transparent;
-    color: var(--s-color-text-icon);
+    // 表头功能入口需要可被发现：`--s-color-text-icon` 在 #fafafa 上仅 1.9:1。
+    color: var(--s-color-icon-action);
     font-size: 12px;
     cursor: pointer;
     transition:
@@ -1521,6 +1530,9 @@
 
 // 单元格校验错误浮层：挂载到 .s-table 根节点并由 Floating UI fixed 定位，
 // 彻底规避虚拟行 contain:layout / transform、ellipsis overflow:hidden 与底边裁剪。
+// 校验消息是阻断性信息，必须完整可读：原先 nowrap + ellipsis + pointer-events:none
+// 会把超过 280px 的消息静默截断，且用户既无法悬停也无法选中查看全文。
+// 改为在 max-width 内正常换行；Floating UI 的 autoUpdate 会随高度变化重新定位。
 .@{prefix}-cell-editor-error {
   z-index: var(--s-z-index-dropdown);
   max-width: 280px;
@@ -1530,9 +1542,8 @@
   color: var(--s-color-text-inverse);
   font-size: 12px;
   line-height: 1.45;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
   pointer-events: none;
   box-shadow: var(--s-shadow-elevated);
   animation: s-table-expand-in var(--s-duration-fast) var(--s-ease-out);

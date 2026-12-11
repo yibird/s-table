@@ -43,9 +43,16 @@ const dataSource: UserRecord[] = [
         :style="{
           padding: '6px 12px',
           borderRadius: '6px',
-          border: currentSize === item.value ? '1px solid #1677ff' : '1px solid #d9d9d9',
-          backgroundColor: currentSize === item.value ? '#e6f4ff' : '#fff',
-          color: currentSize === item.value ? '#1677ff' : 'rgba(0, 0, 0, 0.88)',
+          border: `1px solid ${
+            currentSize === item.value
+              ? 'var(--demo-primary-text)'
+              : 'var(--s-color-border-control)'
+          }`,
+          backgroundColor:
+            currentSize === item.value
+              ? 'color-mix(in srgb, var(--s-primary-color) 12%, var(--s-color-bg-cell))'
+              : 'var(--s-color-bg-cell)',
+          color: currentSize === item.value ? 'var(--demo-primary-strong)' : 'var(--s-color-text)',
           cursor: 'pointer',
           transition: 'all 0.2s ease',
         }"

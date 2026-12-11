@@ -63,7 +63,9 @@ const onEditPatch = (patch: STableEditPatch<Member>) => {
 
 <template>
   <div class="demo-shell">
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">{{ message }}</p>
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
+      {{ message }}
+    </p>
     <STable
       v-model:data-source="dataSource"
       :columns="columns"

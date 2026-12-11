@@ -125,7 +125,9 @@ const resetData = () => {
         @change="handleImportFile"
       />
     </div>
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">{{ message }}</p>
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
+      {{ message }}
+    </p>
     <STable
       :columns="columns"
       :data-source="dataSource"

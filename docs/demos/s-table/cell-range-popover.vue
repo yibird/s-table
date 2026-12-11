@@ -144,7 +144,7 @@ const copyValue = async (label: string, value: number) => {
 }
 
 .copied-hint {
-  color: var(--s-primary-color, #1677ff);
+  color: var(--demo-primary-text);
   font-weight: 500;
 }
 

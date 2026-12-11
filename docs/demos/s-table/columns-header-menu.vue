@@ -46,7 +46,9 @@ const columns: STableColumn<Employee>[] = [
 
 <template>
   <div style="padding: 16px; border: 1px dashed #d9d9d9; border-radius: 12px">
-    <p style="margin: 0 0 12px; color: #666; font-size: 13px">{{ message }}</p>
+    <p style="margin: 0 0 12px; color: var(--s-color-text-secondary); font-size: 13px">
+      {{ message }}
+    </p>
     <STable :columns="columns" :data-source="dataSource" row-key="id" />
   </div>
 </template>

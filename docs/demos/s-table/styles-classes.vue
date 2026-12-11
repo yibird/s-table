@@ -47,13 +47,16 @@ const classes: STableClasses = {
   summaryCell: 'semantic-summary-cell',
 };
 
+// 语义槽位样式同样走主题变量：写死 #ffffff / #f0fdfa 会在暗色主题下变成刺眼的白色面板。
 const styles: STableStyles = {
-  header: { backgroundColor: '#f0fdfa' },
-  body: { backgroundColor: '#ffffff' },
-  footer: { color: '#475569', fontSize: '12px' },
-  summary: { backgroundColor: '#f8fafc' },
+  header: {
+    backgroundColor: 'color-mix(in srgb, var(--demo-accent) 6%, var(--s-color-bg-header))',
+  },
+  body: { backgroundColor: 'var(--s-color-bg-cell)' },
+  footer: { color: 'var(--s-color-text-secondary)', fontSize: '12px' },
+  summary: { backgroundColor: 'var(--s-color-bg-summary)' },
   headerCell: { fontWeight: 700 },
-  headerCellTitle: { color: '#0f766e' },
+  headerCellTitle: { color: 'var(--demo-accent)' },
   bodyCell: { fontVariantNumeric: 'tabular-nums' },
   summaryCell: { fontWeight: 700 },
 };
@@ -97,43 +100,51 @@ const styles: STableStyles = {
 </template>
 
 <style scoped>
+/* 语义槽位换肤：只换强调色，表面 / 文本仍走主题 token，
+   否则暗色主题下会得到「白底 + 白字」（≈1:1，完全不可读）。 */
 .semantic-demo {
+  --demo-accent: #0f766e;
+  --demo-accent-soft: #99f6e4;
+  --demo-accent-faint: #ccfbf1;
+
   padding: 16px;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--s-color-border);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--s-color-bg-cell);
+}
+
+:global(.dark .semantic-demo) {
+  --demo-accent: #5eead4;
+  --demo-accent-soft: #134e4a;
+  --demo-accent-faint: #0f2f2c;
 }
 
 .semantic-demo :deep(.semantic-header) {
-  box-shadow: inset 0 -1px 0 #99f6e4;
+  box-shadow: inset 0 -1px 0 var(--demo-accent-soft);
 }
 
 .semantic-demo :deep(.semantic-header-cell) {
-  border-right-color: #ccfbf1;
+  border-right-color: var(--demo-accent-faint);
 }
 
 .semantic-demo :deep(.semantic-header-title) {
-  color: #0f766e;
-}
-
-.semantic-demo :deep(.semantic-body) {
-  background: #ffffff;
+  color: var(--demo-accent);
 }
 
 .semantic-demo :deep(.semantic-body-cell) {
-  color: #334155;
+  color: var(--s-color-text);
 }
 
 .semantic-demo :deep(.semantic-summary) {
-  border-top: 2px solid #99f6e4;
+  border-top: 2px solid var(--demo-accent-soft);
 }
 
 .semantic-demo :deep(.semantic-summary-cell) {
-  color: #0f766e;
+  color: var(--demo-accent);
 }
 
 .semantic-demo :deep(.semantic-footer) {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--s-color-border);
 }
 
 .semantic-footer-content {

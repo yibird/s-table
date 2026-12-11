@@ -85,9 +85,17 @@ const dataSource: UserRecord[] = Array.from({ length: 8 }).map((_, index) => ({
         :style="{
           padding: '6px 12px',
           borderRadius: '6px',
-          border: currentResizeMode === item.value ? '1px solid #1677ff' : '1px solid #d9d9d9',
-          backgroundColor: currentResizeMode === item.value ? '#e6f4ff' : '#fff',
-          color: currentResizeMode === item.value ? '#1677ff' : 'rgba(0, 0, 0, 0.88)',
+          border: `1px solid ${
+            currentResizeMode === item.value
+              ? 'var(--demo-primary-text)'
+              : 'var(--s-color-border-control)'
+          }`,
+          backgroundColor:
+            currentResizeMode === item.value
+              ? 'color-mix(in srgb, var(--s-primary-color) 12%, var(--s-color-bg-cell))'
+              : 'var(--s-color-bg-cell)',
+          color:
+            currentResizeMode === item.value ? 'var(--demo-primary-strong)' : 'var(--s-color-text)',
           cursor: 'pointer',
           transition: 'all 0.2s ease',
         }"
@@ -96,7 +104,7 @@ const dataSource: UserRecord[] = Array.from({ length: 8 }).map((_, index) => ({
         {{ item.label }}
       </button>
     </div>
-    <p style="margin: 0 0 16px; color: rgba(0, 0, 0, 0.45); font-size: 12px">
+    <p style="margin: 0 0 16px; color: var(--s-color-text-tertiary); font-size: 12px">
       onEnd 在拖拽结束后更新列宽，onChange 在拖拽过程中实时更新列宽。
     </p>
     <STable

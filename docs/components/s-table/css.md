@@ -62,9 +62,10 @@ STable 采用 **Design Token（CSS Variables）+ 语义化 `styles` / `classes`*
 | `--s-color-border-cell-range`          | `var(--s-primary-color-text)`  | `var(--s-primary-color-text)`  | 单元格框选外围边框与焦点锚点边框                           |
 | `--s-color-text`                       | `rgba(0, 0, 0, 0.88)`          | `rgba(255, 255, 255, 0.88)`    | 主文本（表头、表体、页脚、汇总）                           |
 | `--s-color-text-secondary`             | `rgba(0, 0, 0, 0.65)`          | `rgba(255, 255, 255, 0.68)`    | 次级文本                                                   |
-| `--s-color-text-tertiary`              | `rgba(0, 0, 0, 0.48)`          | `rgba(255, 255, 255, 0.56)`    | 辅助文本（空状态、分组计数、展开触发器）                   |
+| `--s-color-text-tertiary`              | `rgba(0, 0, 0, 0.56)`          | `rgba(255, 255, 255, 0.56)`    | 辅助文本（空状态、分组计数、展开触发器），白底 4.8:1       |
 | `--s-color-text-quaternary`            | `var(--s-color-text-tertiary)` | `var(--s-color-text-tertiary)` | 占位与禁用文本                                             |
-| `--s-color-text-icon`                  | `#bfbfbf`                      | `#8c8c8c`                      | 表头筛选 / 搜索 / 菜单图标默认色                           |
+| `--s-color-text-icon`                  | `#bfbfbf`                      | `#8c8c8c`                      | 控件内部图标（勾选框对勾、下拉箭头、清空按钮）             |
+| `--s-color-icon-action`                | `#8c8c8c`                      | `#8c8c8c`                      | 表头功能图标（过滤 / 搜索 / 列菜单 / 选择列下拉），≥ 3:1   |
 | `--s-color-text-inverse`               | `#fff`                         | `#fff`                         | 实心按钮 / 校验气泡反色文本                                |
 | `--s-color-sort-icon` / `-hover`       | `#a6a6a6` / `#595959`          | `#8c8c8c` / `#d9d9d9`          | 排序图标默认与悬停色                                       |
 | `--s-color-bg-hover` / `-active`       | `0.04` / `0.08` 黑透           | `0.08` / `0.14` 白透           | 控件交互底色                                               |
