@@ -1,7 +1,8 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "composite": false
+    "composite": false,
+    "types": ["node"]
   },
   "include": ["src/**/*", "type-tests/**/*", "env.d.ts"],
   "exclude": ["node_modules", "dist"]
