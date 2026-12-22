@@ -59,21 +59,21 @@ const columns: STableColumn<Order>[] = [
 
 ### Column 属性
 
-| 参数               | 说明                                        | 类型                                        | 默认值      |
-| ------------------ | ------------------------------------------- | ------------------------------------------- | ----------- |
-| `columns`          | 多级分组表头的子列                          | `STableColumn<TData>[]`                     | -           |
-| `spanRows`         | 合并相邻等值行                              | `boolean \| (ctx => boolean)`               | -           |
-| `spanColumns`      | 声明横向跨列数                              | `number \| (ctx => number)`                 | -           |
-| `groupable`        | 是否允许该列参与 `groupBy` 行分组           | `boolean`                                   | `false`     |
-| `getGroupingValue` | 自定义分组键提取                            | `(record) => unknown`                       | 列 accessor |
-| `aggregation`      | 分组行聚合函数                              | 内置聚合名或 `(values, records) => unknown` | -           |
-| `aggregatedCell`   | 分组行聚合单元格渲染                        | `VNodeChild \| (ctx => VNodeChild)`         | 聚合结果文本 |
+| 参数               | 说明                              | 类型                                        | 默认值       |
+| ------------------ | --------------------------------- | ------------------------------------------- | ------------ |
+| `columns`          | 多级分组表头的子列                | `STableColumn<TData>[]`                     | -            |
+| `spanRows`         | 合并相邻等值行                    | `boolean \| (ctx => boolean)`               | -            |
+| `spanColumns`      | 声明横向跨列数                    | `number \| (ctx => number)`                 | -            |
+| `groupable`        | 是否允许该列参与 `groupBy` 行分组 | `boolean`                                   | `false`      |
+| `getGroupingValue` | 自定义分组键提取                  | `(record) => unknown`                       | 列 accessor  |
+| `aggregation`      | 分组行聚合函数                    | 内置聚合名或 `(values, records) => unknown` | -            |
+| `aggregatedCell`   | 分组行聚合单元格渲染              | `VNodeChild \| (ctx => VNodeChild)`         | 聚合结果文本 |
 
 ### 事件
 
-| 事件名称         | 说明             | 回调参数           |
-| ---------------- | ---------------- | ------------------ |
-| `update:groupBy` | 受控行分组变化   | `groupBy: string[]` |
+| 事件名称         | 说明           | 回调参数            |
+| ---------------- | -------------- | ------------------- |
+| `update:groupBy` | 受控行分组变化 | `groupBy: string[]` |
 
 ### 实例方法
 
@@ -84,9 +84,9 @@ const columns: STableColumn<Order>[] = [
 
 ### Slots
 
-| Slot       | 作用域                              | 说明               |
-| ---------- | ----------------------------------- | ------------------ |
-| `groupRow` | `STableGroupRowSlotContext<TData>`  | 自定义整行分组内容 |
+| Slot       | 作用域                             | 说明               |
+| ---------- | ---------------------------------- | ------------------ |
+| `groupRow` | `STableGroupRowSlotContext<TData>` | 自定义整行分组内容 |
 
 ## 注意事项
 

@@ -53,24 +53,24 @@ const columns = [
 
 ### Column 属性
 
-| 参数         | 说明                                                        | 类型                                       | 默认值         |
-| ------------ | ----------------------------------------------------------- | ------------------------------------------ | -------------- |
-| `ellipsis`   | 单行超出省略（与 `autoHeight` 互斥，`ellipsis` 优先）       | `boolean`                                  | `false`        |
-| `tooltip`    | 单元格超长悬停展示 Tooltip                                   | `boolean \| string \| (ctx => VNodeChild)` | `false`        |
-| `autoHeight` | 自动换行并按内容撑高（虚拟滚动下自动触发动态测量）           | `boolean`                                  | `false`        |
-| `showMenu`   | 表头显示通用菜单入口（需配合 `menuPopup`）                   | `boolean`                                  | `false`        |
-| `menuPopup`  | 表头通用菜单面板内容                                        | `VNodeChild \| (ctx => VNodeChild)`        | -              |
-| `menuIcon`   | 自定义表头菜单触发器图标                                    | `VNodeChild`                               | 内置更多图标   |
+| 参数         | 说明                                                  | 类型                                       | 默认值       |
+| ------------ | ----------------------------------------------------- | ------------------------------------------ | ------------ |
+| `ellipsis`   | 单行超出省略（与 `autoHeight` 互斥，`ellipsis` 优先） | `boolean`                                  | `false`      |
+| `tooltip`    | 单元格超长悬停展示 Tooltip                            | `boolean \| string \| (ctx => VNodeChild)` | `false`      |
+| `autoHeight` | 自动换行并按内容撑高（虚拟滚动下自动触发动态测量）    | `boolean`                                  | `false`      |
+| `showMenu`   | 表头显示通用菜单入口（需配合 `menuPopup`）            | `boolean`                                  | `false`      |
+| `menuPopup`  | 表头通用菜单面板内容                                  | `VNodeChild \| (ctx => VNodeChild)`        | -            |
+| `menuIcon`   | 自定义表头菜单触发器图标                              | `VNodeChild`                               | 内置更多图标 |
 
 `menuPopup` 的上下文包含 `column`（当前列定义）与 `close`（关闭菜单函数）。
 
 ### 相关 CSS Token
 
-| Token                      | 说明                                     |
-| -------------------------- | ---------------------------------------- |
-| `--s-color-bg-tooltip`     | Tooltip 深底表面（明暗主题均不刺眼反转） |
-| `--s-color-text-tooltip`   | Tooltip 反色文本                         |
-| `--s-z-index-dropdown`     | 浮层堆叠层级（默认 `30`）                |
+| Token                    | 说明                                     |
+| ------------------------ | ---------------------------------------- |
+| `--s-color-bg-tooltip`   | Tooltip 深底表面（明暗主题均不刺眼反转） |
+| `--s-color-text-tooltip` | Tooltip 反色文本                         |
+| `--s-z-index-dropdown`   | 浮层堆叠层级（默认 `30`）                |
 
 ## 注意事项
 

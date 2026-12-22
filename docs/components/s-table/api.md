@@ -426,7 +426,7 @@ function resetQueryState() {
 ### `STableExpandable`、`STableCellRangeSelection`、`STableCopyOptions`、`STableSeq`
 
 - **`STableExpandable`**：`multiple` (`true`)、`columnWidth` (`40`)、`expandIcon`、`expandIconColumnIndex` (`0`)、`fixed` (`true`)、`isRowExpandable`。
-- **`STableCellRangeSelection`**：`multi` (`true`)、`formatRangeCellText`、`toggleRowSelection` (`'selectionColumn' | boolean`，默认 `'selectionColumn'`，控制框选结束时是否翻转覆盖行的 Checkbox 选中状态)、`popover`（`{ placement?: 'bottom-end' | …, offset?: 8, minCells?: 2 }`，配置 `#cellRangePopover` 弹出层定位与触发阈值；翻页后框选行不在当前页会自动清空并派发 `cellRangeChange(null)`）。
+- **`STableCellRangeSelection`**：`multi` (`true`)、`formatRangeCellText`、`toggleRowSelection` (`boolean | 'selectionColumn'`，默认 `false`，与 Surely Vue 一致默认和行选择 Checkbox 完全独立；设 `'selectionColumn'` 或 `true` 可开启联动翻转)、`popover`（`{ placement?: 'bottom-end' | …, offset?: 8, minCells?: 2 }`，配置 `#cellRangePopover` 弹出层定位与触发阈值；翻页后框选行不在当前页会自动清空并派发 `cellRangeChange(null)`）。
 - **`STableCopyOptions`**：`delimiter` (`'\t'`)、`includeHeaders` (`false`)、`writeToClipboard` (`true`)、`preventFormulaInjection` (`true`，防御电子表格公式注入)。
 - **`STableSeq`**：`title`（语言包“序号”）、`columnWidth` (`60`)、`align` (`'center'`)、`fixed` (`true`)、`startIndex` (`1`)、`paginate` (`true`)、`renderCell`。
 

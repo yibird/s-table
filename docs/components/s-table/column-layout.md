@@ -30,32 +30,32 @@
 
 ### STable Props
 
-| 参数               | 说明                     | 类型                    | 默认值    |
-| ------------------ | ------------------------ | ----------------------- | --------- |
-| `columnResizeMode` | 列宽拖拽更新时机         | `'onChange' \| 'onEnd'` | `'onEnd'` |
+| 参数               | 说明             | 类型                    | 默认值    |
+| ------------------ | ---------------- | ----------------------- | --------- |
+| `columnResizeMode` | 列宽拖拽更新时机 | `'onChange' \| 'onEnd'` | `'onEnd'` |
 
 ### Column 属性
 
-| 参数                              | 说明                         | 类型      | 默认值 |
-| --------------------------------- | ---------------------------- | --------- | ------ |
-| `width` / `minWidth` / `maxWidth` | 列宽及拖拽缩放上下限（px）   | `number`  | -      |
-| `resizable`                       | 允许拖拽调整列宽             | `boolean` | `false` |
-| `hidden`                          | 初始隐藏该列                 | `boolean` | `false` |
-| `draggable`                       | 允许列拖拽重排               | `boolean` | `false` |
+| 参数                              | 说明                       | 类型      | 默认值  |
+| --------------------------------- | -------------------------- | --------- | ------- |
+| `width` / `minWidth` / `maxWidth` | 列宽及拖拽缩放上下限（px） | `number`  | -       |
+| `resizable`                       | 允许拖拽调整列宽           | `boolean` | `false` |
+| `hidden`                          | 初始隐藏该列               | `boolean` | `false` |
+| `draggable`                       | 允许列拖拽重排             | `boolean` | `false` |
 
 ### 事件
 
-| 事件名称                                | 说明             | 回调参数                                        |
-| --------------------------------------- | ---------------- | ----------------------------------------------- |
+| 事件名称                                | 说明                | 回调参数                                       |
+| --------------------------------------- | ------------------- | ---------------------------------------------- |
 | `columnResizeStart` / `columnResizeEnd` | 列宽拖拽开始 / 结束 | `STableColumnResizeEvent<TData>`               |
-| `columnOrderChange`                     | 列拖拽排序完成   | `{ columns, columnOrder, fromIndex, toIndex }`  |
+| `columnOrderChange`                     | 列拖拽排序完成      | `{ columns, columnOrder, fromIndex, toIndex }` |
 
 ### 实例方法
 
-| 方法                                                                        | 参数               | 返回值                                | 说明                                                     |
-| --------------------------------------------------------------------------- | ------------------ | ------------------------------------- | -------------------------------------------------------- |
-| `getColumnOrder` / `setColumnOrder` / `resetColumnOrder`                    | `nextOrder?`       | `string[] \| void`                    | 读取、设置或恢复用户叶子列顺序                           |
-| `swapColumns` / `moveColumn` / `moveColumnByIndex`                          | `id / index`       | `void`                                | 交换或移动列位置                                         |
+| 方法                                                                        | 参数               | 返回值                                | 说明                                                       |
+| --------------------------------------------------------------------------- | ------------------ | ------------------------------------- | ---------------------------------------------------------- |
+| `getColumnOrder` / `setColumnOrder` / `resetColumnOrder`                    | `nextOrder?`       | `string[] \| void`                    | 读取、设置或恢复用户叶子列顺序                             |
+| `swapColumns` / `moveColumn` / `moveColumnByIndex`                          | `id / index`       | `void`                                | 交换或移动列位置                                           |
 | `getColumnSizing` / `getColumnSize` / `setColumnSize` / `resetColumnSizing` | `columnId, width?` | `Record \| number \| boolean \| void` | 读取、设置（自动收敛至 `minWidth` / `maxWidth`）或重置列宽 |
 
 ## 注意事项

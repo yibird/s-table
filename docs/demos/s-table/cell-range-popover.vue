@@ -82,9 +82,7 @@ const copyValue = async (label: string, value: number) => {
   >
     <template #cellRangePopover="scope">
       <div class="range-popover-card">
-        <span class="range-popover-item">
-          计数 <strong>{{ summarize(scope).count }}</strong>
-        </span>
+        <span class="range-popover-item"> 计数 <strong>{{ summarize(scope).count }}</strong> </span>
         <template v-if="summarize(scope).numericCount > 0">
           <button
             type="button"

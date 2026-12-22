@@ -28,41 +28,41 @@
 
 ### STable Props
 
-| 参数             | 说明                             | 类型               | 默认值  |
-| ---------------- | -------------------------------- | ------------------ | ------- |
-| `sorting`        | 受控多列排序状态                 | `STableSortItem[]` | -       |
-| `defaultSorting` | 非受控排序初始值                 | `STableSortItem[]` | `[]`    |
-| `multiSort`      | 允许修饰键累积多列排序           | `boolean`          | `false` |
-| `manualSorting`  | 禁用客户端排序（服务端排序）     | `boolean`          | `false` |
+| 参数             | 说明                         | 类型               | 默认值  |
+| ---------------- | ---------------------------- | ------------------ | ------- |
+| `sorting`        | 受控多列排序状态             | `STableSortItem[]` | -       |
+| `defaultSorting` | 非受控排序初始值             | `STableSortItem[]` | `[]`    |
+| `multiSort`      | 允许修饰键累积多列排序       | `boolean`          | `false` |
+| `manualSorting`  | 禁用客户端排序（服务端排序） | `boolean`          | `false` |
 
 ### Column 属性
 
-| 参数               | 说明                                  | 类型                          | 默认值                  |
-| ------------------ | ------------------------------------- | ----------------------------- | ----------------------- |
-| `sorter`           | 启用默认或自定义排序                  | `boolean \| ((a, b) => number)` | -                     |
-| `sortDirections`   | 允许切换的排序方向序列                | `STableSortOrder[]`           | `['ascend', 'descend']` |
-| `defaultSortOrder` | 非受控默认排序方向                    | `STableSortOrder`             | -                       |
-| `sortOrder`        | 受控排序方向；`null` 表示受控且不排序 | `STableSortOrder \| null`     | -                       |
+| 参数               | 说明                                  | 类型                            | 默认值                  |
+| ------------------ | ------------------------------------- | ------------------------------- | ----------------------- |
+| `sorter`           | 启用默认或自定义排序                  | `boolean \| ((a, b) => number)` | -                       |
+| `sortDirections`   | 允许切换的排序方向序列                | `STableSortOrder[]`             | `['ascend', 'descend']` |
+| `defaultSortOrder` | 非受控默认排序方向                    | `STableSortOrder`               | -                       |
+| `sortOrder`        | 受控排序方向；`null` 表示受控且不排序 | `STableSortOrder \| null`       | -                       |
 
 `STableSortOrder` 为 `'ascend' | 'descend'`；`STableSortItem` 形如 `{ id: string; desc: boolean }`。
 
 ### 事件
 
-| 事件名称         | 说明                                                         | 回调参数                          |
-| ---------------- | ------------------------------------------------------------ | --------------------------------- |
-| `update:sorting` | 受控排序状态变化                                             | `sorting: STableSortItem[]`       |
-| `sortChange`     | 排序变化（`reason` 为 `'user'` 或 `'column-removed'`）       | `{ columnId, order, sorting, reason }` |
+| 事件名称         | 说明                                                   | 回调参数                               |
+| ---------------- | ------------------------------------------------------ | -------------------------------------- |
+| `update:sorting` | 受控排序状态变化                                       | `sorting: STableSortItem[]`            |
+| `sortChange`     | 排序变化（`reason` 为 `'user'` 或 `'column-removed'`） | `{ columnId, order, sorting, reason }` |
 
 ### 实例方法
 
-| 方法                        | 参数               | 返回值                     | 说明                            |
-| --------------------------- | ------------------ | -------------------------- | ------------------------------- |
-| `getSorting` / `setSorting` | `STableSortItem[]` | `STableSortItem[] \| void` | 读取或覆写完整多列排序          |
-| `toggleSort`                | `columnId, multi?` | `void`                     | 切换单列或追加多列排序          |
+| 方法                        | 参数               | 返回值                     | 说明                              |
+| --------------------------- | ------------------ | -------------------------- | --------------------------------- |
+| `getSorting` / `setSorting` | `STableSortItem[]` | `STableSortItem[] \| void` | 读取或覆写完整多列排序            |
+| `toggleSort`                | `columnId, multi?` | `void`                     | 切换单列或追加多列排序            |
 | `clearSort` / `resetSort`   | `columnId?`        | `void`                     | 清空指定 / 全部排序，或恢复默认值 |
 
 ## 注意事项
 
 - 用户比较器只接触原始记录，升降序反转由 TanStack 处理；不要在比较器里自行反转返回值。
 - 排序激活时组件会禁用行拖拽重排，避免可见顺序与原始数据顺序错配。
-- 排序、过滤、搜索三种状态相互独立，清空排序不会影响过滤条件。完整清理方式见 [搜索](./search#命令式清理与重置状态)。
+- 排序、过滤、搜索三种状态相互独立，清空排序不会影响过滤条件。完整清理方式见 [排序与过滤](./sorting-filtering#命令式清理与重置状态)。

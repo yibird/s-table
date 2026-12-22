@@ -139,10 +139,10 @@ const formatRange = (range: STableCellRange | null): string => {
   <h2 style="margin-top: 48px">示例 3：单元格框选与行选择联动</h2>
   <p>
     开启 <code>rowSelection</code>（Checkbox 模式）与 <code>cellRangeSelection</code> 后，默认
-    <code>toggleRowSelection: 'selectionColumn'</code
-    >：框选范围覆盖选择列时，松开鼠标会自动翻转对应行的选中状态（未选中 → 选中，已选中 →
-    取消选中）；仅框选业务列则不影响行勾选。也可配置
-    <code>toggleRowSelection: true</code>（框选任意多格均翻转行）或 <code>false</code>（完全独立）。
+    <code>toggleRowSelection: false</code>（与 Surely Vue 一致，框选与行选择 Checkbox 完全独立）。
+    如需联动翻转，可显式配置
+    <code>toggleRowSelection: 'selectionColumn'</code>（覆盖选择列时翻转）或
+    <code>toggleRowSelection: true</code>（框选任意多格均翻转行）。
   </p>
   <p class="range-info">
     <strong>当前范围：</strong>{{ formatRange(cellRange5) }}

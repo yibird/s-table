@@ -26,42 +26,42 @@
 
 ### STable Props
 
-| 参数               | 说明                                     | 类型      | 默认值  |
-| ------------------ | ---------------------------------------- | --------- | ------- |
-| `manualFiltering`  | 禁用客户端过滤与搜索（服务端过滤）       | `boolean` | `false` |
-| `filterDropdownOpenKeys` | 受控筛选面板打开列集合             | `string[]` | -     |
+| 参数                     | 说明                               | 类型       | 默认值  |
+| ------------------------ | ---------------------------------- | ---------- | ------- |
+| `manualFiltering`        | 禁用客户端过滤与搜索（服务端过滤） | `boolean`  | `false` |
+| `filterDropdownOpenKeys` | 受控筛选面板打开列集合             | `string[]` | -       |
 
 ### Column 属性
 
-| 参数                    | 说明                              | 类型                                | 默认值       |
-| ----------------------- | --------------------------------- | ----------------------------------- | ------------ |
-| `filters`               | 过滤选项（支持树形嵌套）          | `STableFilterOption[]`              | -            |
-| `onFilter`              | 客户端过滤匹配函数                | `(value, record) => boolean`        | -            |
-| `filterMode`            | 内置多选 / 单选列表或自定义面板   | `'checkbox' \| 'custom'`            | `'checkbox'` |
-| `filterMultiple`        | 是否多选过滤                      | `boolean`                           | `true`       |
-| `defaultFilteredValues` | 默认过滤值                        | `(string \| number \| boolean)[]`   | -            |
-| `filteredValue`         | 受控过滤值                        | `(string \| number \| boolean)[]`   | -            |
-| `filterIcon`            | 自定义过滤触发器图标              | `VNodeChild \| (ctx => VNodeChild)` | 内置漏斗图标 |
-| `filterDropdownOpen`    | 列级受控筛选面板打开状态          | `boolean`                           | -            |
+| 参数                    | 说明                            | 类型                                | 默认值       |
+| ----------------------- | ------------------------------- | ----------------------------------- | ------------ |
+| `filters`               | 过滤选项（支持树形嵌套）        | `STableFilterOption[]`              | -            |
+| `onFilter`              | 客户端过滤匹配函数              | `(value, record) => boolean`        | -            |
+| `filterMode`            | 内置多选 / 单选列表或自定义面板 | `'checkbox' \| 'custom'`            | `'checkbox'` |
+| `filterMultiple`        | 是否多选过滤                    | `boolean`                           | `true`       |
+| `defaultFilteredValues` | 默认过滤值                      | `(string \| number \| boolean)[]`   | -            |
+| `filteredValue`         | 受控过滤值                      | `(string \| number \| boolean)[]`   | -            |
+| `filterIcon`            | 自定义过滤触发器图标            | `VNodeChild \| (ctx => VNodeChild)` | 内置漏斗图标 |
+| `filterDropdownOpen`    | 列级受控筛选面板打开状态        | `boolean`                           | -            |
 
 ### 事件
 
-| 事件名称                  | 说明                   | 回调参数                    |
-| ------------------------- | ---------------------- | --------------------------- |
-| `filterChange`            | 过滤或列搜索状态变化   | `{ filters, searches }`     |
-| `filterDropdownOpenChange` | 筛选面板请求切换显隐  | `columnId, open`            |
+| 事件名称                   | 说明                 | 回调参数                |
+| -------------------------- | -------------------- | ----------------------- |
+| `filterChange`             | 过滤或列搜索状态变化 | `{ filters, searches }` |
+| `filterDropdownOpenChange` | 筛选面板请求切换显隐 | `columnId, open`        |
 
 ### 实例方法
 
-| 方法                          | 参数               | 返回值           | 说明                                              |
-| ----------------------------- | ------------------ | ---------------- | ------------------------------------------------- |
-| `getFilters` / `setFilter`    | `columnId, values` | `Record \| void` | 读取过滤快照或写入列过滤值                        |
+| 方法                          | 参数               | 返回值           | 说明                                                |
+| ----------------------------- | ------------------ | ---------------- | --------------------------------------------------- |
+| `getFilters` / `setFilter`    | `columnId, values` | `Record \| void` | 读取过滤快照或写入列过滤值                          |
 | `clearFilter` / `resetFilter` | `columnId?`        | `void`           | 清空指定 / 全部过滤，或恢复 `defaultFilteredValues` |
 
 ### Slots
 
-| Slot          | 作用域                             | 说明               |
-| ------------- | ---------------------------------- | ------------------ |
+| Slot          | 作用域                                | 说明             |
+| ------------- | ------------------------------------- | ---------------- |
 | `filterPanel` | `STableFilterPanelSlotContext<TData>` | 自定义列过滤面板 |
 
 `#filterPanel` 作用域提供 `selectedKeys`、`setSelectedKeys`、`confirm`、`reset` 与 `close`。

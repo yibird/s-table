@@ -156,9 +156,7 @@ const footerColumns: STableColumn<UserRecord>[] = [...columns];
           "
         >
           <span style="color: var(--s-color-text-tertiary)">数据更新时间：2026-07-01</span>
-          <span
-            >共 <strong>{{ dataSource.length }}</strong> 条记录</span
-          >
+          <span>共 <strong>{{ dataSource.length }}</strong> 条记录</span>
         </div>
       </template>
     </STable>

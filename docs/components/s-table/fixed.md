@@ -26,43 +26,43 @@
 
 ### STable Props
 
-| 参数                     | 说明                                        | 类型                                  | 默认值 |
-| ------------------------ | ------------------------------------------- | ------------------------------------- | ------ |
-| `showHeader`             | 是否渲染表头                                | `boolean`                             | `true` |
-| `fixedHeader`            | 纵向滚动时吸顶固定表头                      | `boolean`                             | `true` |
-| `pinnedRowKeys`          | 受控顶部 / 底部固定行键                     | `STablePinnedRowKeys`                 | -      |
-| `defaultPinnedRowKeys`   | 非受控固定行初始值                          | `STablePinnedRowKeys`                 | -      |
-| `columnResizeMode`       | 列宽拖拽更新时机                            | `'onChange' \| 'onEnd'`               | `'onEnd'` |
+| 参数                   | 说明                    | 类型                    | 默认值    |
+| ---------------------- | ----------------------- | ----------------------- | --------- |
+| `showHeader`           | 是否渲染表头            | `boolean`               | `true`    |
+| `fixedHeader`          | 纵向滚动时吸顶固定表头  | `boolean`               | `true`    |
+| `pinnedRowKeys`        | 受控顶部 / 底部固定行键 | `STablePinnedRowKeys`   | -         |
+| `defaultPinnedRowKeys` | 非受控固定行初始值      | `STablePinnedRowKeys`   | -         |
+| `columnResizeMode`     | 列宽拖拽更新时机        | `'onChange' \| 'onEnd'` | `'onEnd'` |
 
 ### Column 属性
 
-| 参数    | 说明                             | 类型                   | 默认值 |
-| ------- | -------------------------------- | ---------------------- | ------ |
-| `fixed` | 左右固定列                       | `'left' \| 'right'`    | -      |
-| `width` | 列宽；固定列必须显式声明         | `number`               | -      |
+| 参数    | 说明                     | 类型                | 默认值 |
+| ------- | ------------------------ | ------------------- | ------ |
+| `fixed` | 左右固定列               | `'left' \| 'right'` | -      |
+| `width` | 列宽；固定列必须显式声明 | `number`            | -      |
 
 ### 事件
 
-| 事件名称               | 说明             | 回调参数                        |
-| ---------------------- | ---------------- | ------------------------------- |
-| `update:pinnedRowKeys` | 受控固定行变化   | `keys: STablePinnedRowKeys`     |
+| 事件名称               | 说明           | 回调参数                    |
+| ---------------------- | -------------- | --------------------------- |
+| `update:pinnedRowKeys` | 受控固定行变化 | `keys: STablePinnedRowKeys` |
 
 ### 实例方法
 
-| 方法                 | 参数               | 返回值                    | 说明                              |
-| -------------------- | ------------------ | ------------------------- | --------------------------------- |
-| `pinRow`             | `rowKey, position` | `boolean`                 | 固定行至顶 / 底，或取消固定       |
-| `getPinnedRowKeys`   | 无                 | `STablePinnedRowKeys`     | 读取固定键快照                    |
+| 方法               | 参数               | 返回值                | 说明                        |
+| ------------------ | ------------------ | --------------------- | --------------------------- |
+| `pinRow`           | `rowKey, position` | `boolean`             | 固定行至顶 / 底，或取消固定 |
+| `getPinnedRowKeys` | 无                 | `STablePinnedRowKeys` | 读取固定键快照              |
 
 `STablePinnedRowKeys` 形如 `{ top: STableRowKey[]; bottom: STableRowKey[] }`。
 
 ### 相关 CSS Token
 
-| Token                    | 说明                             |
-| ------------------------ | -------------------------------- |
-| `--s-color-shadow-fixed` | 固定列滚动边缘柔和渐变阴影       |
-| `--s-z-index-cell-fixed` | 固定单元格堆叠层级（默认 `2`）   |
-| `--s-z-index-header`     | 表头堆叠层级（默认 `10`）        |
+| Token                    | 说明                           |
+| ------------------------ | ------------------------------ |
+| `--s-color-shadow-fixed` | 固定列滚动边缘柔和渐变阴影     |
+| `--s-z-index-cell-fixed` | 固定单元格堆叠层级（默认 `2`） |
+| `--s-z-index-header`     | 表头堆叠层级（默认 `10`）      |
 
 ## 注意事项
 
