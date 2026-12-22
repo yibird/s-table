@@ -4,9 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// Phase 4 视觉与样式精修后（完整保留 ui/* 内部复用组件、AntD wave、ui/popup 与升级双主题 Token）：
-// 主入口 gzip ≈ 68.5KB、样式 gzip ≈ 9.6KB，显著低于 Phase 1 (76KB) 与 Phase 2 (82.1KB) 基线。
-// 导出工具已拆到 ./export 子路径，主包只保留运行时必需的实现。
+// 完整保留 Antdv Next 视觉对齐 + Surely Vue 框选交互（含排序列样式、多区间重叠底色/独立外框与拖拽自动滚动），
+// 通过分组焦点环、移除重复默认声明与复用共享图标，重新守住 70KB / 10KB 严格 gzip 预算。
 const budgets = [
   { file: 'dist/index.js', maxGzipBytes: 70 * 1024 },
   { file: 'dist/export.js', maxGzipBytes: 1 * 1024 },

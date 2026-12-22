@@ -115,7 +115,7 @@ import { RenderVNode } from '../render-vnode';
 import { useComponentSize } from '../useComponentSize';
 import { Select } from '../select';
 import { showWave } from '../wave';
-import { DoubleArrowIcon } from '../../components/icon';
+import { DoubleArrowIcon, ExpandIcon } from '../../components/icon';
 import type { PaginationProps } from './types';
 import './styles.less';
 
@@ -160,24 +160,8 @@ const range = computed<[number, number]>(() => {
   return [start, end];
 });
 
-const prevIcon = h(
-  'svg',
-  { viewBox: '64 64 896 896', width: '1em', height: '1em', fill: 'currentColor' },
-  [
-    h('path', {
-      d: 'M724 218.3V141c0-6.7-7.7-10.4-12.9-6.3L260.3 486.8a31.86 31.86 0 000 50.3l450.8 352.1c5.3 4.1 12.9.4 12.9-6.3v-77.3c0-4.9-2.3-9.6-6.1-12.6l-360-281 360-281.1c3.8-3 6.1-7.7 6.1-12.6z',
-    }),
-  ]
-);
-const nextIcon = h(
-  'svg',
-  { viewBox: '64 64 896 896', width: '1em', height: '1em', fill: 'currentColor' },
-  [
-    h('path', {
-      d: 'M765.7 486.8L314.9 134.7A7.97 7.97 0 00302 141v77.3c0 4.9 2.3 9.6 6.1 12.6l360 281.1-360 281c-3.9 3-6.1 7.7-6.1 12.6V882c0 6.7 7.7 10.4 12.9 6.3l450.8-352.1a31.96 31.96 0 000-50.4z',
-    }),
-  ]
-);
+const prevIcon = h(ExpandIcon, { style: 'transform:rotate(180deg)' });
+const nextIcon = h(ExpandIcon);
 /** 省略号项：默认显示 •••，悬浮时替换为双箭头图标。 */
 const createJumpIcon = (direction: 'left' | 'right') =>
   h('span', { class: 's-pagination-jump-content' }, [

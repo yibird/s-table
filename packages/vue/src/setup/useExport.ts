@@ -137,37 +137,35 @@ export const useExport = <TData extends RowData>({
     return column.format ? column.format(raw, record, rowIndex) : raw;
   };
 
-  const buildMatrix = (
-    columns: STableExportColumn<TData>[],
-    rows: TData[],
-    includeHeaders: boolean
-  ): unknown[][] => {
-    const matrix = rows.map((record, rowIndex) =>
-      columns.map((column) => resolveCellValue(column, record, rowIndex))
-    );
-    if (!includeHeaders) return matrix;
-    return [columns.map((column) => column.header ?? column.columnId), ...matrix];
-  };
+  const mapHeaders = (columns: STableExportColumn<TData>[]) =>
+    columns.map((column) => column.header ?? column.columnId);
 
-  const resolveOptions = (options: STableExportOptions<TData>) => {
-    const columns = resolveColumns(options.columns);
-    const rows = getExportRows(options.dataSource);
-    return { columns, rows };
+  const mapRow = (columns: STableExportColumn<TData>[], record: TData, rowIndex: number) =>
+    columns.map((column) => resolveCellValue(column, record, rowIndex));
+
+  const mapRows = (columns: STableExportColumn<TData>[], rows: TData[]) =>
+    rows.map((record, rowIndex) => mapRow(columns, record, rowIndex));
+
+  const resolveOptions = (options: STableExportOptions<TData>) => ({
+    columns: resolveColumns(options.columns),
+    rows: getExportRows(options.dataSource),
+  });
+
+  const emitCsvBlob = (parts: BlobPart[], filename = 'table.csv') => {
+    const blob = new Blob(parts, { type: 'text/csv;charset=utf-8' });
+    downloadBlob(blob, filename);
+    return blob;
   };
 
   /** 同步导出 CSV 文本；可选触发下载。 */
   const exportCsv = (options: STableCsvOptions<TData> = {}): string => {
     const { columns, rows } = resolveOptions(options);
+    const matrix = mapRows(columns, rows);
     const content = buildCsvContent(
-      buildMatrix(columns, rows, options.includeHeaders !== false),
+      options.includeHeaders === false ? matrix : [mapHeaders(columns), ...matrix],
       options
     );
-    if (options.download) {
-      downloadBlob(
-        new Blob([content], { type: 'text/csv;charset=utf-8' }),
-        options.filename ?? 'table.csv'
-      );
-    }
+    if (options.download) emitCsvBlob([content], options.filename);
     return content;
   };
 
@@ -179,19 +177,15 @@ export const useExport = <TData extends RowData>({
       {
         length: rows.length + headerCount,
         getRow: (index) => {
-          if (headerCount && index === 0)
-            return columns.map((column) => column.header ?? column.columnId);
+          if (headerCount && index === 0) return mapHeaders(columns);
           const rowIndex = index - headerCount;
-          return columns.map((column) => resolveCellValue(column, rows[rowIndex]!, rowIndex));
+          return mapRow(columns, rows[rowIndex]!, rowIndex);
         },
       },
       options
     );
-    const blob = new Blob(chunks, { type: 'text/csv;charset=utf-8' });
-    if (options.download !== false) {
-      downloadBlob(blob, options.filename ?? 'table.csv');
-    }
-    return blob;
+    if (options.download !== false) return emitCsvBlob(chunks, options.filename);
+    return new Blob(chunks, { type: 'text/csv;charset=utf-8' });
   };
 
   /** 导出 Excel；需要单次 adapter 或全局注册的 adapter。 */
@@ -206,10 +200,8 @@ export const useExport = <TData extends RowData>({
     }
     const { columns, rows } = resolveOptions(options);
     const sheet = buildExcelSheet(
-      columns.map((column) => ({ header: column.header ?? column.columnId })),
-      rows.map((record, rowIndex) =>
-        columns.map((column) => resolveCellValue(column, record, rowIndex))
-      ),
+      mapHeaders(columns).map((header) => ({ header })),
+      mapRows(columns, rows),
       options.sheetName ?? 'Sheet1'
     );
     const result = await adapter.write(sheet, options);
