@@ -114,6 +114,7 @@ export const useTableProvide = <TData extends RowData>(options: {
     onRowDrop: columnState.handleRowDrop,
     // 框选
     cellRange: cellRangeState.cellRange,
+    cellSelectionRanges: cellRangeState.cellSelectionRanges,
     isCellRangeDragging: cellRangeState.isCellRangeDragging,
     onCellRangeMousedown: cellRangeState.handleCellMouseDown,
     onCellRangeMouseenter: cellRangeState.handleCellMouseEnter,

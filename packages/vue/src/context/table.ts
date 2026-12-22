@@ -74,6 +74,7 @@ export interface TableBodyContext<TData extends RowData = RowData> {
   onRowDrop: () => void | Promise<void>;
   // 框选
   cellRange: Readonly<Ref<STableCellRange | null>>;
+  cellSelectionRanges: Readonly<Ref<STableCellRange[]>>;
   isCellRangeDragging: Readonly<Ref<boolean>>;
   onCellRangeMousedown: (rowId: string, columnId: string, event: MouseEvent) => void;
   onCellRangeMouseenter: (rowId: string, columnId: string, event?: MouseEvent) => void;

@@ -105,6 +105,8 @@ export const useCellRange = <TData extends RowData>({
   let removeInteractionListeners: (() => void) | undefined;
   let previousRowKeys: string[] | undefined;
   let rowHeaderAnchorRowId: string | null = null;
+  let rowHeaderMultiInclude = false;
+  let activeMultiDragAnchor: { rowId: string; columnId: string } | null = null;
   let lastCopiedText = '';
 
   const sameRange = (left: STableCellRange | null, right: STableCellRange | null): boolean =>
@@ -149,6 +151,45 @@ export const useCellRange = <TData extends RowData>({
     const activeBounds = bounds[bounds.length - 1];
     return activeBounds ? toPublicRange(activeBounds) : null;
   });
+
+  const resolveIncludeRanges = (stopOnExclude: boolean): STableCellRange[] | null => {
+    const state = cellSelectionState.value;
+    const renderedRows = rows.value;
+    if (state.length === 0 || renderedRows.length === 0) return [];
+    const rowIndexMap = new Map<string, number>();
+    for (let i = 0; i < renderedRows.length; i++) rowIndexMap.set(renderedRows[i]!.id, i);
+    const displayColumns = getDisplayColumns();
+    const colIndexMap = new Map<string, number>();
+    for (let i = 0; i < displayColumns.length; i++) colIndexMap.set(displayColumns[i]!.id, i);
+    const result: STableCellRange[] = [];
+    for (let i = 0; i < state.length; i++) {
+      const entry = state[i]!;
+      if (entry.operation === 'exclude') {
+        if (stopOnExclude) return null;
+        continue;
+      }
+      const r1 = rowIndexMap.get(entry.anchorRowId);
+      const r2 = rowIndexMap.get(entry.focusRowId);
+      const c1 = colIndexMap.get(entry.anchorColumnId);
+      const c2 = colIndexMap.get(entry.focusColumnId);
+      if (r1 === undefined || r2 === undefined || c1 === undefined || c2 === undefined) continue;
+      result.push({
+        startRow: Math.min(r1, r2),
+        endRow: Math.max(r1, r2),
+        startCol: Math.min(c1, c2),
+        endCol: Math.max(c1, c2),
+      });
+    }
+    return result;
+  };
+
+  /**
+   * 多区间模式下全部 `include` 区间（页内归一化索引）。
+   * 单区间返回空数组，让渲染层走零开销单区间快速路径。
+   */
+  const cellSelectionRanges = computed<STableCellRange[]>(() =>
+    cellSelectionState.value.length <= 1 ? [] : (resolveIncludeRanges(false) ?? [])
+  );
 
   /** TanStack 焦点坐标（仅投影两个字符串，避免物化整行 Cell）。 */
   const focusedCell = computed<{ rowId: string; columnId: string } | undefined>(() => {
@@ -199,10 +240,37 @@ export const useCellRange = <TData extends RowData>({
     return firstId && lastId ? { firstId, lastId } : null;
   };
 
+  const resetDragAnchors = () => {
+    rowHeaderAnchorRowId = null;
+    rowHeaderMultiInclude = false;
+    activeMultiDragAnchor = null;
+  };
+
+  const updateLastIncludeRange = (
+    anchorRowId: string,
+    anchorColumnId: string,
+    focusRowId: string,
+    focusColumnId: string
+  ) => {
+    table.setCellSelection((previous) => {
+      const updated = {
+        anchorRowId,
+        anchorColumnId,
+        focusRowId,
+        focusColumnId,
+        operation: 'include' as const,
+      };
+      if (previous.length === 0) return [updated];
+      const next = previous.slice(0, -1);
+      next.push(updated);
+      return next;
+    });
+  };
+
   const finishDragging = () => {
     removeInteractionListeners?.();
     removeInteractionListeners = undefined;
-    rowHeaderAnchorRowId = null;
+    resetDragAnchors();
     if (!isCellRangeDragging.value) return;
     isCellRangeDragging.value = false;
     const range = cellRange.value;
@@ -226,6 +294,7 @@ export const useCellRange = <TData extends RowData>({
         ? 'include'
         : 'replace';
     rowHeaderAnchorRowId = anchorRowId;
+    rowHeaderMultiInclude = mode === 'include';
     table.selectCellRange(
       {
         anchorRowId,
@@ -238,20 +307,83 @@ export const useCellRange = <TData extends RowData>({
   };
 
   /**
-   * 绑定一次拖拽的结束监听，返回卸载函数。
+   * 绑定一次拖拽的结束监听与边缘自动滚动（对齐 Surely Vue 拖拽滚动扩展体验），返回卸载函数。
    * 窗口失焦时补发一次 `mouseup`，避免选区永久卡在拖拽态（鼠标在窗口外松开不会触发事件）。
    */
   const bindDragEndListeners = (contextDocument: Document) => {
     const contextWindow = contextDocument.defaultView;
+    const scrollContainer =
+      rootRef?.value?.querySelector<HTMLElement>('.s-table-container') ?? null;
+    const EDGE_PX = 28;
+    const MAX_STEP = 18;
+    let rafId = 0;
+    let pointerX = 0;
+    let pointerY = 0;
+
+    const calcScrollDelta = (pos: number, start: number, end: number): number => {
+      if (pos < start + EDGE_PX) {
+        const ratio = Math.min(1, (start + EDGE_PX - pos) / EDGE_PX);
+        return -Math.max(4, Math.round(ratio * MAX_STEP));
+      }
+      if (pos > end - EDGE_PX) {
+        const ratio = Math.min(1, (pos - (end - EDGE_PX)) / EDGE_PX);
+        return Math.max(4, Math.round(ratio * MAX_STEP));
+      }
+      return 0;
+    };
+
+    const getScrollDeltas = (rect: DOMRect) => ({
+      dx: calcScrollDelta(pointerX, rect.left, rect.right),
+      dy: calcScrollDelta(pointerY, rect.top, rect.bottom),
+    });
+
+    const tickAutoScroll = () => {
+      rafId = 0;
+      if (!isCellRangeDragging.value || !scrollContainer) return;
+      const rect = scrollContainer.getBoundingClientRect();
+      const { dx, dy } = getScrollDeltas(rect);
+      if (!dx && !dy) return;
+
+      const prevTop = scrollContainer.scrollTop;
+      const prevLeft = scrollContainer.scrollLeft;
+      if (dy) scrollContainer.scrollTop += dy;
+      if (dx) scrollContainer.scrollLeft += dx;
+      if (scrollContainer.scrollTop !== prevTop || scrollContainer.scrollLeft !== prevLeft) {
+        const cx = Math.min(Math.max(pointerX, rect.left + 2), rect.right - 2);
+        const cy = Math.min(Math.max(pointerY, rect.top + 2), rect.bottom - 2);
+        const hit = contextDocument
+          .elementFromPoint?.(cx, cy)
+          ?.closest?.('td[data-row-id][data-column-id]') as HTMLElement | null;
+        if (hit?.dataset.rowId && hit.dataset.columnId) {
+          handleCellMouseEnter(hit.dataset.rowId, hit.dataset.columnId);
+        }
+        rafId = contextWindow?.requestAnimationFrame(tickAutoScroll) ?? 0;
+      }
+    };
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      if (!scrollContainer || !isCellRangeDragging.value) return;
+      pointerX = moveEvent.clientX;
+      pointerY = moveEvent.clientY;
+      if (!rafId && contextWindow?.requestAnimationFrame) {
+        const { dx, dy } = getScrollDeltas(scrollContainer.getBoundingClientRect());
+        if (dx || dy) rafId = contextWindow.requestAnimationFrame(tickAutoScroll);
+      }
+    };
+
     const handleMouseUp = () => finishDragging();
     const handleWindowBlur = () => {
       const MouseEventCtor = contextWindow?.MouseEvent ?? MouseEvent;
       contextDocument.dispatchEvent(new MouseEventCtor('mouseup'));
     };
     contextDocument.addEventListener('mouseup', handleMouseUp, { once: true });
+    contextDocument.addEventListener('mousemove', handleMouseMove, { passive: true });
     contextWindow?.addEventListener('blur', handleWindowBlur, { once: true });
     return () => {
+      if (rafId && contextWindow?.cancelAnimationFrame) contextWindow.cancelAnimationFrame(rafId);
+      rafId = 0;
       contextDocument.removeEventListener('mouseup', handleMouseUp);
+      contextDocument.removeEventListener('mousemove', handleMouseMove);
       contextWindow?.removeEventListener('blur', handleWindowBlur);
     };
   };
@@ -270,14 +402,41 @@ export const useCellRange = <TData extends RowData>({
     if (!contextDocument) return;
 
     const before = cellRange.value;
+    const isMultiIncludeStart =
+      !isRowHeaderSeq &&
+      cell !== undefined &&
+      !event.shiftKey &&
+      (event.ctrlKey || event.metaKey) &&
+      cellRangeSelection.value?.multi !== false;
+
+    let focusTargetAfterStart: HTMLElement | null = null;
     if (isRowHeaderSeq && businessSpan) {
+      activeMultiDragAnchor = null;
       selectRowHeaderRange(rowId, businessSpan, event);
+    } else if (isMultiIncludeStart) {
+      // 对齐 Surely Vue：Ctrl/Cmd + 点击/拖拽始终追加独立 include 区间，不挖洞 exclude。
+      resetDragAnchors();
+      activeMultiDragAnchor = { rowId, columnId };
+      event.preventDefault();
+      focusTargetAfterStart =
+        (event.target as HTMLElement | null)?.closest?.('td[tabindex]') ?? null;
+      table.selectCellRange(
+        {
+          anchorRowId: rowId,
+          anchorColumnId: columnId,
+          focusRowId: rowId,
+          focusColumnId: columnId,
+        },
+        { mode: 'include' }
+      );
     } else if (cell) {
-      rowHeaderAnchorRowId = null;
+      resetDragAnchors();
       cell.getSelectionStartHandler(contextDocument)(event);
     }
     if (dataSource) previousRowKeys ??= collectRowKeys();
     isCellRangeDragging.value = true;
+    // 在置位拖拽态后再补回焦点：handleCellFocus 会跳过拖拽中焦点事件，不会把多区间重置为单格。
+    focusTargetAfterStart?.focus?.({ preventScroll: true });
     emitIfRangeChanged(before);
 
     removeInteractionListeners = bindDragEndListeners(contextDocument);
@@ -289,14 +448,35 @@ export const useCellRange = <TData extends RowData>({
     if (rowHeaderAnchorRowId !== null) {
       const businessSpan = getBusinessColumnSpan();
       if (!businessSpan) return;
-      table.selectCellRange(
-        {
-          anchorRowId: rowHeaderAnchorRowId,
-          anchorColumnId: businessSpan.firstId,
-          focusRowId: rowId,
-          focusColumnId: businessSpan.lastId,
-        },
-        { mode: 'replace' }
+      if (rowHeaderMultiInclude) {
+        updateLastIncludeRange(
+          rowHeaderAnchorRowId,
+          businessSpan.firstId,
+          rowId,
+          businessSpan.lastId
+        );
+      } else {
+        table.selectCellRange(
+          {
+            anchorRowId: rowHeaderAnchorRowId,
+            anchorColumnId: businessSpan.firstId,
+            focusRowId: rowId,
+            focusColumnId: businessSpan.lastId,
+          },
+          { mode: 'replace' }
+        );
+      }
+      emitIfRangeChanged(before);
+      return;
+    }
+    if (activeMultiDragAnchor !== null) {
+      const targetCell = getCell(rowId, columnId);
+      if (!targetCell?.getCanSelect()) return;
+      updateLastIncludeRange(
+        activeMultiDragAnchor.rowId,
+        activeMultiDragAnchor.columnId,
+        rowId,
+        columnId
       );
       emitIfRangeChanged(before);
       return;
@@ -348,7 +528,7 @@ export const useCellRange = <TData extends RowData>({
     const hadRange = cellSelectionState.value.length > 0;
     removeInteractionListeners?.();
     removeInteractionListeners = undefined;
-    rowHeaderAnchorRowId = null;
+    resetDragAnchors();
     isCellRangeDragging.value = false;
     table.resetCellSelection(true);
     previousRowKeys = undefined;
@@ -364,11 +544,15 @@ export const useCellRange = <TData extends RowData>({
 
   const getCellRangeSnapshot = () => (cellRange.value ? { ...cellRange.value } : null);
 
-  const getCellRanges = (): STableCellRange[] =>
-    table
+  const getCellRanges = (): STableCellRange[] => {
+    // 对齐 Surely Vue：纯 include 多区间保留用户原始区间（不按 disjoint 合并/拆碎重叠区）。
+    const raw = resolveIncludeRanges(true);
+    if (raw) return raw;
+    return table
       .getCellSelectionBounds()
       .map(toPublicRange)
       .filter((range): range is STableCellRange => range !== null);
+  };
 
   const setCellRange = (
     range: STableCellRange | null,
@@ -839,6 +1023,7 @@ export const useCellRange = <TData extends RowData>({
 
   return {
     cellRange,
+    cellSelectionRanges,
     isCellRangeDragging,
     handleCellMouseDown,
     handleCellMouseEnter,

@@ -625,7 +625,126 @@ describe('cellRangeSelection', () => {
     expect(onCellRangeCopy).not.toHaveBeenCalled();
   });
 
-  it('默认（selectionColumn）框选覆盖选择列时按行翻转 Checkbox 选中状态，跳过禁用行且单次点击 Checkbox 不重复翻转', async () => {
+  it('默认（false，对齐 Surely Vue）框选任何列（含选择列）均不改变 Checkbox 行选中状态', async () => {
+    const selectedKeys = reactive<{ value: Array<string | number> }>({ value: [2] });
+    const updated = vi.fn((keys: Array<string | number>) => {
+      selectedKeys.value = keys;
+    });
+    const mounted = mountSTable<Row>(() => ({
+      columns,
+      dataSource,
+      rowKey: 'id',
+      selectedRowKeys: selectedKeys.value,
+      rowSelection: { type: 'checkbox' },
+      cellRangeSelection: true,
+      'onUpdate:selectedRowKeys': updated,
+    }));
+    ({ app, host } = mounted);
+    await nextTick();
+
+    const selCells = host.querySelectorAll(`tbody td[data-column-id="${SELECTION_COLUMN_ID}"]`);
+    const idCells = host.querySelectorAll('tbody td[data-column-id="id"]');
+    selCells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    idCells[1]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+
+    expect(updated).not.toHaveBeenCalled();
+    expect(selectedKeys.value).toEqual([2]);
+  });
+
+  it('Ctrl/Cmd + 点击/拖拽始终追加独立 include 区间，并按重叠层数叠加类名与保留独立外框', async () => {
+    let instance: STableInstance<Row> | null = null;
+    const mounted = mountSTable<Row>({
+      columns,
+      dataSource: [
+        { id: 1, name: 'A' },
+        { id: 2, name: 'B' },
+        { id: 3, name: 'C' },
+      ],
+      rowKey: 'id',
+      cellRangeSelection: true,
+      ref: (value: unknown) => {
+        instance = value as STableInstance<Row>;
+      },
+    } as never);
+    ({ app, host } = mounted);
+    await nextTick();
+
+    const idCells = host.querySelectorAll('tbody td[data-column-id="id"]');
+    const nameCells = host.querySelectorAll('tbody td[data-column-id="name"]');
+
+    // 第一个区间：行 0-1，列 0-1
+    idCells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    nameCells[1]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+
+    // Ctrl+拖拽在已选格 (1, 0) 内开始并延展到 (2, 1)：应追加 include 区间而非 exclude 挖洞
+    idCells[1]!.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, cancelable: true, ctrlKey: true })
+    );
+    nameCells[2]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, ctrlKey: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+
+    expect(instance!.getCellRanges()).toHaveLength(2);
+    // 重叠区域 (1, 0) 应叠加 level-2 底色且保留两个区间各自的 top/bottom 边框
+    expect(idCells[1]!.classList).toContain('s-table-cell-range-selected');
+    expect(idCells[1]!.classList).toContain('s-table-cell-range-selected-2');
+    expect(idCells[1]!.classList).toContain('s-table-cell-range-edge-top');
+    expect(idCells[1]!.classList).toContain('s-table-cell-range-edge-bottom');
+    // Escape 不清空选区
+    idCells[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await nextTick();
+    expect(instance!.getCellRanges()).toHaveLength(2);
+    // Ctrl+mousedown 阻断默认行为后仍需把 DOM 焦点同步到目标单元格，保证后续键盘操作可用
+    expect(document.activeElement).toBe(idCells[1]);
+  });
+
+  it('Ctrl/Cmd + 拖拽序号列会追加并延展独立 include 区间，不会清空已有选区', async () => {
+    let instance: STableInstance<Row> | null = null;
+    const mounted = mountSTable<Row>({
+      columns,
+      dataSource: [
+        { id: 1, name: 'A' },
+        { id: 2, name: 'B' },
+        { id: 3, name: 'C' },
+      ],
+      rowKey: 'id',
+      seq: true,
+      cellRangeSelection: true,
+      ref: (value: unknown) => {
+        instance = value as STableInstance<Row>;
+      },
+    } as never);
+    ({ app, host } = mounted);
+    await nextTick();
+
+    const seqCells = host.querySelectorAll(
+      'tbody td[data-column-id="S_TABLE_INTERNAL_COLUMN__SEQ"]'
+    );
+    // 先选中第 1 行
+    seqCells[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+    expect(instance!.getCellRanges()).toHaveLength(1);
+
+    // Ctrl+拖拽第 2–3 行序号列：应保留第 1 行并追加第 2–3 行区间
+    seqCells[1]!.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, cancelable: true, ctrlKey: true })
+    );
+    seqCells[2]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, ctrlKey: true }));
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await nextTick();
+
+    const ranges = instance!.getCellRanges();
+    expect(ranges).toHaveLength(2);
+    expect(ranges[0]).toMatchObject({ startRow: 0, endRow: 0 });
+    expect(ranges[1]).toMatchObject({ startRow: 1, endRow: 2 });
+  });
+
+  it('显式配置 toggleRowSelection 为 selectionColumn 时框选覆盖选择列按行翻转 Checkbox 选中状态，跳过禁用行且单次点击 Checkbox 不重复翻转', async () => {
     const fourRows: Row[] = [
       { id: 1, name: 'A' },
       { id: 2, name: 'B' },
@@ -645,7 +764,7 @@ describe('cellRangeSelection', () => {
         type: 'checkbox',
         getCheckboxProps: (record) => ({ disabled: record.id === 3 }),
       },
-      cellRangeSelection: true,
+      cellRangeSelection: { toggleRowSelection: 'selectionColumn' },
       'onUpdate:selectedRowKeys': updated,
     }));
     ({ app, host } = mounted);

@@ -312,10 +312,10 @@ export interface STableCellRangeSelection {
   formatRangeCellText?: (context: STableRangeCellTextContext) => string;
   /**
    * @description 框选结束时是否联动翻转覆盖行的 Checkbox 选中状态（仅 checkbox 模式生效：未选中 → 选中，已选中 → 取消选中）：
-   * - `'selectionColumn'`（默认）：仅当框选范围覆盖选择列（Checkbox 列）时翻转对应行；框选纯业务列与行选择互不干扰；
-   * - `true`：框选任意列均翻转覆盖行的选中状态；
-   * - `false`：关闭联动，框选任何列均不改变行选择状态。
-   * @default 'selectionColumn'
+   * - `false`（默认，对齐 Surely Vue）：框选与行选择 Checkbox 完全独立，互不干扰；
+   * - `'selectionColumn'`：仅当框选范围覆盖选择列（Checkbox 列）时翻转对应行；
+   * - `true`：框选任意多格均翻转覆盖行的选中状态。
+   * @default false
    */
   toggleRowSelection?: boolean | 'selectionColumn';
   /**

@@ -412,7 +412,8 @@ const cellRangeState = useCellRange<TData>({
   getOnCellRangeCopy: () => props.onCellRangeCopy,
   onSelectionChange: (range) => emit('cellRangeChange', range),
   onSelectionEnd: (range, records) => {
-    const toggleMode = cellRangeSelection.value?.toggleRowSelection ?? 'selectionColumn';
+    // 对齐 Surely Vue：默认与行选择 Checkbox 完全独立；需联动时显式配置 'selectionColumn' 或 true。
+    const toggleMode = cellRangeSelection.value?.toggleRowSelection ?? false;
     if (toggleMode !== false && props.rowSelection && props.rowSelection.type !== 'radio') {
       const minCol = Math.min(range.startCol, range.endCol);
       const maxCol = Math.max(range.startCol, range.endCol);

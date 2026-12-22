@@ -438,7 +438,8 @@ export const useBodyEventDelegation = <TData extends RowData>(
   };
 
   /**
-   * 框选快捷键：Ctrl/Cmd+A 全选、Escape 清除、方向键移动 / 扩展 / 延伸到边界。
+   * 框选快捷键：Ctrl/Cmd+A 全选、方向键移动 / 扩展 / 延伸到边界。
+   * 对齐 Surely Vue：非编辑态下 Escape 不清空单元格框选。
    * 返回 true 表示事件已被接管，调用方不应再走 DOM 方向键寻路。
    */
   const handleCellRangeShortcut = (event: KeyboardEvent): boolean => {
@@ -448,10 +449,6 @@ export const useBodyEventDelegation = <TData extends RowData>(
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a') {
       event.preventDefault();
       options.onCellRangeSelectAll?.();
-      return true;
-    }
-    if (event.key === 'Escape') {
-      options.onCellRangeClear?.();
       return true;
     }
 
