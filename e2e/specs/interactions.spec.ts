@@ -57,8 +57,8 @@ test.describe('选择与展开', () => {
     });
     expect(selectionStyles).toEqual({
       background: 'rgb(31, 31, 31)',
-      color: 'rgba(255, 255, 255, 0.88)',
-      divider: 'rgb(38, 38, 38)',
+      color: 'rgba(255, 255, 255, 0.85)',
+      divider: 'rgb(48, 48, 48)',
     });
     await page.keyboard.press('Escape');
 
@@ -80,8 +80,8 @@ test.describe('选择与展开', () => {
     });
     expect(contextStyles).toEqual({
       background: 'rgb(31, 31, 31)',
-      inheritedColor: 'rgba(255, 255, 255, 0.88)',
-      itemColor: 'rgba(255, 255, 255, 0.88)',
+      inheritedColor: 'rgba(255, 255, 255, 0.85)',
+      itemColor: 'rgba(255, 255, 255, 0.85)',
     });
   });
 
@@ -164,7 +164,7 @@ test.describe('框选与右键菜单', () => {
     const middle = scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="name"]');
     const row2Outside = scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="id"]');
     await middle.hover();
-    await expect(row2Outside).toHaveCSS('background-color', 'rgb(247, 247, 247)');
+    await expect(row2Outside).toHaveCSS('background-color', 'rgb(250, 250, 250)');
     await page.keyboard.down('Shift');
     const [startVisual, endVisual, middleHoveredVisual, selectedStartBox] = await Promise.all([
       start.evaluate((element) => {
@@ -243,9 +243,9 @@ test.describe('框选与右键菜单', () => {
     expect(afterDragOldShadow).toBe('none');
     expect(afterDragNewShadow).toBe('none');
 
-    // 3. Escape 清空选区后按住 Shift 重新拖拽，同样不残留旧单元格焦点蓝框
+    // 3. 按下 Escape 保留选区（对齐 Surely Vue），随后按住 Shift 重新拖拽扩展选区，锚点保留在 newStart 且不残留焦点蓝框
     await page.keyboard.press('Escape');
-    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(0);
+    await expect(scope.locator('.s-table-cell-range-selected')).not.toHaveCount(0);
     const row3Name = scope.locator('.s-table-row[data-row-key="3"] td[data-column-id="name"]');
     const row3Box = (await row3Name.boundingBox())!;
     await page.keyboard.down('Shift');
@@ -255,7 +255,7 @@ test.describe('框选与右键菜单', () => {
     await page.mouse.up();
     await page.keyboard.up('Shift');
 
-    await expect(row3Name).toBeFocused();
+    await expect(newStart).toBeFocused();
     const staleStartShadow = await newStart.evaluate(
       (element) => getComputedStyle(element, '::before').boxShadow
     );
@@ -307,9 +307,10 @@ test.describe('框选与右键菜单', () => {
     await expect(popover).toBeVisible();
     await expect(page.getByTestId('range-popover-summary')).toHaveText('count=3,sum=9,avg=3');
 
-    // 5. Escape 清空选区后弹出层自动消失
+    // 5. Escape 不清空选区（对齐 Surely Vue），弹出层继续保持显示
     await row2.press('Escape');
-    await expect(popover).toHaveCount(0);
+    await expect(popover).toBeVisible();
+    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(3);
   });
 
   test('点击/拖拽序号列选中整行并支持 Ctrl+C / Ctrl+V 整行快速复制粘贴与多行平铺', async ({

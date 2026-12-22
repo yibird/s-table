@@ -76,7 +76,7 @@ test.describe('第二轮：分组与聚合', () => {
             return { color: style.color, background: style.backgroundColor };
           })
       )
-      .toEqual({ color: 'rgba(255, 255, 255, 0.88)', background: 'rgb(26, 26, 26)' });
+      .toEqual({ color: 'rgba(255, 255, 255, 0.85)', background: 'rgb(29, 29, 29)' });
   });
 });
 

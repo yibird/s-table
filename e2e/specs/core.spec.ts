@@ -169,11 +169,11 @@ test.describe('核心数据管道', () => {
       panelBackground: 'rgb(31, 31, 31)',
       resetBackground: 'rgb(20, 20, 20)',
       resetBorder: 'rgb(66, 66, 66)',
-      resetColor: 'rgba(255, 255, 255, 0.88)',
+      resetColor: 'rgba(255, 255, 255, 0.85)',
       confirmBackground: 'rgb(22, 104, 220)',
       checkboxBackground: 'rgb(20, 20, 20)',
       checkboxBorder: 'rgb(66, 66, 66)',
-      footerBorder: 'rgb(38, 38, 38)',
+      footerBorder: 'rgb(48, 48, 48)',
     });
 
     await filterDropdown.locator('.s-table-filter-dropdown-btn-reset').click();
@@ -198,10 +198,10 @@ test.describe('核心数据管道', () => {
       panelBackground: 'rgb(31, 31, 31)',
       // 搜索框在浮层内改为透明底，避免在 elevated 表面上出现第二层色块。
       inputBackground: 'rgba(0, 0, 0, 0)',
-      inputColor: 'rgba(255, 255, 255, 0.88)',
+      inputColor: 'rgba(255, 255, 255, 0.85)',
       resetBackground: 'rgb(20, 20, 20)',
       resetBorder: 'rgb(66, 66, 66)',
-      footerBorder: 'rgb(38, 38, 38)',
+      footerBorder: 'rgb(48, 48, 48)',
     });
   });
 });
@@ -242,7 +242,7 @@ test.describe('分页和动态状态', () => {
       });
     expect(inputStyles).toEqual({
       backgroundColor: 'rgb(20, 20, 20)',
-      color: 'rgba(255, 255, 255, 0.88)',
+      color: 'rgba(255, 255, 255, 0.85)',
     });
 
     await pagination.locator('.s-select-selector').click();
@@ -256,7 +256,7 @@ test.describe('分页和动态状态', () => {
     });
     expect(dropdownStyles).toEqual({
       backgroundColor: 'rgb(31, 31, 31)',
-      optionColor: 'rgba(255, 255, 255, 0.88)',
+      optionColor: 'rgba(255, 255, 255, 0.85)',
     });
   });
 
@@ -573,8 +573,9 @@ test('局部主题色覆盖时 checkbox、radio 与分页器交互态全部跟�
   await expect(activePage).toHaveCSS('border-color', 'rgb(15, 118, 110)');
   const secondPage = checkboxTable.locator('.s-pagination-item', { hasText: '2' });
   await secondPage.hover();
-  await expect(secondPage).toHaveCSS('color', 'rgb(15, 118, 110)');
-  await expect(secondPage).toHaveCSS('border-color', 'rgb(15, 118, 110)');
+  // 与 Antdv Next 一致：未激活页码默认无边框，hover 仅呈现柔和背景反馈；主色仅作用于激活页码。
+  await expect(secondPage).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
+  await expect(secondPage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.04)');
 
   // 显式覆写派生变量时，用户指定值应高于自动派生色。
   await scope.evaluate((el) => {

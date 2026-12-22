@@ -223,7 +223,7 @@ test.describe('方向键边界', () => {
 });
 
 test.describe('框选键盘', () => {
-  test('Ctrl+A 全选、Escape 清空', async ({ page }) => {
+  test('Ctrl+A 全选、Escape 保留选区（对齐 Surely Vue）', async ({ page }) => {
     await openFixture(page, 'interaction');
     const scope = page.getByTestId('range-context-table');
     const rangeValue = page.getByTestId('range-value');
@@ -236,8 +236,10 @@ test.describe('框选键盘', () => {
     await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(20);
 
     await page.keyboard.press('Escape');
-    await expect(rangeValue).toHaveText('none');
-    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(0);
+    await expect(rangeValue).toHaveText(
+      JSON.stringify({ startRow: 0, startCol: 0, endRow: 4, endCol: 3 })
+    );
+    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(20);
   });
 
   test('Shift+方向键扩展选区时同步 cell-range-change', async ({ page }) => {
@@ -298,8 +300,11 @@ test.describe('框选键盘', () => {
     await page.keyboard.press('Control+A');
     await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(9);
     await page.keyboard.press('Escape');
-    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(0);
-    await expect(rangeValue).toHaveText('none');
+    // 对齐 Surely Vue：非编辑态 Escape 不清空框选。
+    await expect(scope.locator('.s-table-cell-range-selected')).toHaveCount(9);
+    await expect(rangeValue).toHaveText(
+      JSON.stringify({ startRow: 0, startCol: 0, endRow: 2, endCol: 2 })
+    );
   });
 });
 

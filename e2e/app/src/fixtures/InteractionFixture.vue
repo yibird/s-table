@@ -422,7 +422,7 @@ const copyPasteColumns: STableColumn<Person>[] = [
         :columns="rangeColumns"
         :data-source="baseRows"
         :row-selection="{ type: 'checkbox' }"
-        :cell-range-selection="true"
+        :cell-range-selection="{ toggleRowSelection: 'selectionColumn' }"
         v-model:selected-row-keys="rangeToggleSelectedKeys"
       />
     </div>
