@@ -1,41 +1,7 @@
 @import '../../styles/mixins.less';
 
-// Checkbox 样式（14 / 16 / 18 精细尺寸阶梯 + AntD 5 风格居中实心半选块）
+// Checkbox 样式（共享基础布局见 styles/index.less；此处保留尺寸阶梯与 AntD 5 风格半选块）
 .s-checkbox-wrapper {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  color: var(--s-color-text);
-  position: relative;
-  user-select: none;
-  border-radius: var(--s-radius-md);
-
-  // ── 内部元素（必须在状态修饰符之前，确保 cascade 优先级正确）──
-  .s-checkbox {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  .s-checkbox-input {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: inherit;
-    z-index: 1;
-    margin: 0;
-
-    &:focus-visible + .s-checkbox-inner {
-      .s-focus-ring();
-    }
-  }
-
   .s-checkbox-inner {
     display: block;
     box-sizing: border-box;
@@ -106,10 +72,6 @@
         height: 6px;
       }
     }
-  }
-
-  &-middle {
-    font-size: 14px;
   }
 
   &-large {

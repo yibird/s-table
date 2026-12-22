@@ -17,6 +17,8 @@
         's-table-header-cell-drag-over-after':
           isDragTarget && (dragColumnFromIndex ?? -1) < userColumnIndex,
         's-table-cell-drag-column': header.column.id === DRAG_COLUMN_ID,
+        's-table-column-has-sorters': !!rawCol?.sorter,
+        's-table-column-sort': sortOrder !== null,
       },
       classes?.headerCell,
       customAttrs?.class,
@@ -33,6 +35,7 @@
     @dragover.prevent="onDragOver"
     @dragend="onDragEnd"
     @drop.prevent="emit('columnDrop')"
+    @click="handleHeaderCellClick"
   >
     <!-- 独立指示器节点：位于 th 的层级上下文内，可覆盖列分割线（::before）绘制。 -->
     <span
@@ -245,6 +248,19 @@ const handleToggleSort = (event?: Event) => {
     return;
   }
   onToggleSort(column.id, isMultiSortEvent(event));
+};
+
+const HEADER_SORT_EXCLUDED =
+  '.s-table-cell-title, .s-table-column-sorter, .s-table-filter-trigger-wrapper, .s-table-search-trigger-wrapper, .s-table-header-menu, .s-table-header-resizer, button, a, input, select, textarea';
+
+/** 表头留白区域与 cursor: pointer 保持一致，点击空白处同样触发排序（忽略 Teleport 浮层与内部控件）。 */
+const handleHeaderCellClick = (event: MouseEvent) => {
+  if (!rawCol.value?.sorter) return;
+  const target = event.target as HTMLElement | null;
+  const current = event.currentTarget as HTMLElement | null;
+  if (!target || !current || !current.contains(target)) return;
+  if (target.closest(HEADER_SORT_EXCLUDED)) return;
+  handleToggleSort(event);
 };
 
 const handleFilterConfirm = (values: FilterValue[]) => onSetFilter(props.header.column.id, values);

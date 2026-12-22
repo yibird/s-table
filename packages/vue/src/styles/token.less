@@ -20,24 +20,28 @@
   // ==================== 背景色 ====================
   /// 表头背景色
   --s-color-bg-header: #fafafa;
+  /// 已排序 / hover 可排序表头背景色
+  --s-color-bg-header-sort: #f0f0f0;
   /// 表体单元格背景色
   --s-color-bg-cell: #fff;
+  /// 已排序列单元格背景色
+  --s-color-bg-cell-sort: #fafafa;
   /// 浮层表面背景色（Popup / Filter / Search / Select / ContextMenu）
   --s-color-bg-elevated: #fff;
   /// Tooltip 表面与文字色（明暗双主题保持深底浅字，避免暗色反转为刺眼白底）
   --s-color-bg-tooltip: #1f1f1f;
   --s-color-text-tooltip: rgba(255, 255, 255, 0.92);
   /// 行 hover 背景色
-  --s-color-bg-row-hover: #f7f7f7;
+  --s-color-bg-row-hover: #fafafa;
   /// 行选中背景色
-  --s-color-bg-row-selected: #f0f7ff;
+  --s-color-bg-row-selected: #e6f4ff;
   /// 行选中 hover 背景色
-  --s-color-bg-row-selected-hover: #dbe9ff;
+  --s-color-bg-row-selected-hover: #bae0ff;
   /// 斑马纹偶数行背景色
   --s-color-bg-row-striped: #fafafa;
   /// 斑马纹偶数行 hover 背景色（与行 hover 拉开层级，避免两者视觉混淆）
   --s-color-bg-row-striped-hover: #f0f0f0;
-  /// 展开行背景色
+  /// 展开行背景色（使用等价不透明色，避免滚动内容透过固定列单元格）
   --s-color-bg-row-expanded: #fafafa;
   /// 页脚背景色
   --s-color-bg-footer: #fafafa;
@@ -47,8 +51,11 @@
   --s-color-bg-drag-source: #e6f4ff;
   /// 单元格编辑态与框选派生底色混合比例（实际颜色在组件根节点随 --s-primary-color / --s-color-bg-cell 动态求值）
   --s-cell-editing-opacity: 10%;
-  --s-cell-range-opacity: 8%;
-  --s-cell-range-active-opacity: 14%;
+  --s-cell-range-opacity: 10%;
+  --s-cell-range-active-opacity: 16%;
+  --s-cell-range-overlap-2-opacity: 27%;
+  --s-cell-range-overlap-3-opacity: 43%;
+  --s-cell-range-overlap-4-opacity: 60%;
   /// 禁用控件背景色
   --s-color-bg-disabled: #f5f5f5;
   /// 加载遮罩背景色
@@ -57,13 +64,13 @@
 
   // ==================== 边框色 ====================
   /// 主分割线 / 表格外框 / 表头底线 / 固定行与汇总分隔线
-  --s-color-border: #e8e8e8;
+  --s-color-border: #f0f0f0;
   /// 次级内部网格线（单元格行间与列间细边框）
   --s-color-border-secondary: #f0f0f0;
   /// 浮层描边色
-  --s-color-border-elevated: #e8e8e8;
+  --s-color-border-elevated: #f0f0f0;
   /// 无边框模式表头列竖向分割线
-  --s-color-border-header-split: rgba(0, 0, 0, 0.08);
+  --s-color-border-header-split: #f0f0f0;
   /// 控件边框色（checkbox、input、button 等）
   --s-color-border-control: #d9d9d9;
 
@@ -84,7 +91,7 @@
   /// 反色文本（主色 / 错误色实心按钮）
   --s-color-text-inverse: #fff;
   /// 排序图标默认 / hover 色
-  --s-color-sort-icon: #a6a6a6;
+  --s-color-sort-icon: rgba(0, 0, 0, 0.2925);
   --s-color-sort-icon-hover: #595959;
 
   // ==================== 焦点环 ====================
@@ -163,39 +170,44 @@
   --s-color-dirty-indicator: #e89a3c;
 
   --s-color-bg-header: #1d1d1d;
+  --s-color-bg-header-sort: #303030;
   --s-color-bg-cell: #141414;
+  --s-color-bg-cell-sort: #1d1d1d;
   --s-color-bg-elevated: #1f1f1f;
   --s-color-bg-tooltip: #2b2b2b;
   --s-color-text-tooltip: rgba(255, 255, 255, 0.92);
-  --s-color-bg-row-hover: #262626;
-  --s-color-bg-row-selected: #141b28;
-  --s-color-bg-row-selected-hover: #162339;
-  --s-color-bg-row-striped: #1a1a1a;
+  --s-color-bg-row-hover: #1d1d1d;
+  --s-color-bg-row-selected: #15325b;
+  --s-color-bg-row-selected-hover: #15417e;
+  --s-color-bg-row-striped: #1d1d1d;
   --s-color-bg-row-striped-hover: #262626;
-  --s-color-bg-row-expanded: #1a1a1a;
+  --s-color-bg-row-expanded: #1d1d1d;
   --s-color-bg-footer: #1d1d1d;
   --s-color-bg-summary: #1a1a1a;
   --s-color-bg-drag-source: #111a2c;
   --s-cell-editing-opacity: 20%;
   --s-cell-range-opacity: 16%;
   --s-cell-range-active-opacity: 24%;
+  --s-cell-range-overlap-2-opacity: 28%;
+  --s-cell-range-overlap-3-opacity: 40%;
+  --s-cell-range-overlap-4-opacity: 52%;
   --s-color-bg-disabled: rgba(255, 255, 255, 0.08);
   --s-color-bg-loading: rgba(20, 20, 20, 0.72);
   --s-loading-track-opacity: 30%;
 
-  --s-color-border: #333333;
-  --s-color-border-secondary: #262626;
+  --s-color-border: #303030;
+  --s-color-border-secondary: #303030;
   --s-color-border-elevated: #3a3a3a;
-  --s-color-border-header-split: rgba(255, 255, 255, 0.14);
+  --s-color-border-header-split: #303030;
   --s-color-border-control: #424242;
 
-  --s-color-text: rgba(255, 255, 255, 0.88);
-  --s-color-text-secondary: rgba(255, 255, 255, 0.68);
+  --s-color-text: rgba(255, 255, 255, 0.85);
+  --s-color-text-secondary: rgba(255, 255, 255, 0.65);
   --s-color-text-tertiary: rgba(255, 255, 255, 0.56);
   --s-color-text-icon: #8c8c8c;
   // 暗色表头（#1d1d1d）上 #8c8c8c 已达 4.9:1，与浅色收敛到同一档即可。
   --s-color-icon-action: #8c8c8c;
-  --s-color-sort-icon: #8c8c8c;
+  --s-color-sort-icon: rgba(255, 255, 255, 0.2925);
   --s-color-sort-icon-hover: #d9d9d9;
 
   --s-color-bg-hover: rgba(255, 255, 255, 0.08);

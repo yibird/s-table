@@ -309,6 +309,8 @@
   & table {
     width: 100%;
     table-layout: fixed;
+    font-size: 14px;
+    line-height: 1.5714285714;
     white-space: normal;
     overflow-wrap: anywhere;
     border-spacing: 0;
@@ -475,47 +477,33 @@
     }
   }
 
-  // 尺寸体系：展示态与内置编辑态共用 --s-cell-pad-y / --s-cell-pad-x，确保进入 / 退出编辑态零位移、零行高跳动（Zero CLS）。
+  // 尺寸体系：与 Antdv Next 对齐（small 8px 8px / middle 12px 8px / large 16px 16px，统一 14px / 1.5714285714），
+  // 展示态与内置编辑态共用 --s-cell-pad-y / --s-cell-pad-x，确保进入 / 退出编辑态零位移、零行高跳动（Zero CLS）。
   &-small {
     --s-tree-indent-base: 14px;
-    --s-cell-pad-y: 7px;
-    --s-cell-pad-x: 12px;
+    --s-cell-pad-y: 8px;
+    --s-cell-pad-x: 8px;
     --s-cell-editor-height: 26px;
     --s-cell-editing-pad-y: 3px;
-    --s-cell-editing-pad-x: 8px;
-
-    table {
-      font-size: 13px;
-      line-height: 1.45;
-    }
+    --s-cell-editing-pad-x: 6px;
   }
 
   &-middle {
     --s-tree-indent-base: 16px;
-    --s-cell-pad-y: 8px;
-    --s-cell-pad-x: 16px;
+    --s-cell-pad-y: 12px;
+    --s-cell-pad-x: 8px;
     --s-cell-editor-height: 30px;
     --s-cell-editing-pad-y: 3px;
-    --s-cell-editing-pad-x: 8px;
-
-    table {
-      font-size: 14px;
-      line-height: 1.5;
-    }
+    --s-cell-editing-pad-x: 6px;
   }
 
   &-large {
     --s-tree-indent-base: 20px;
-    --s-cell-pad-y: 12px;
-    --s-cell-pad-x: 20px;
+    --s-cell-pad-y: 16px;
+    --s-cell-pad-x: 16px;
     --s-cell-editor-height: 38px;
     --s-cell-editing-pad-y: 6px;
     --s-cell-editing-pad-x: 12px;
-
-    table {
-      font-size: 16px;
-      line-height: 1.6;
-    }
   }
 
   :is(.@{prefix}-header, .@{prefix}-body, .@{prefix}-summary) .@{prefix}-cell {
@@ -562,16 +550,35 @@
       top: 50%;
       inset-inline-end: 0;
       width: 1px;
-      height: 1.4em;
+      height: 1.6em;
       background-color: var(--s-color-border-header-split);
       transform: translateY(-50%);
+      transition: background-color var(--s-duration-normal) var(--s-ease-out);
     }
 
-    // 最后一列不显示分割线。横向虚拟化时渲染窗口末尾可能是 spacer，
-    // `:last-child` 不可靠，因此同时依据列模型提供的 last 标记隐藏。
+    // 末列、合并表头、排序高亮 / hover、选择列与展开列不显示分割线（与 Antdv Next 一致）。
     tr th:last-child::before,
-    tr th.@{prefix}-cell-last::before {
+    tr th.@{prefix}-cell-last::before,
+    tr th[colspan]:not([colspan='1'])::before,
+    tr th.@{prefix}-column-sort::before,
+    tr th.@{prefix}-column-has-sorters:hover::before,
+    tr th:has(.s-table-selection-header)::before,
+    tr th:has(> .@{prefix}-expand-cell)::before {
       display: none;
+    }
+
+    tr th.@{prefix}-column-has-sorters {
+      cursor: pointer;
+
+      &:hover {
+        --s-table-cell-bg: var(--s-color-bg-header-sort);
+        background-color: var(--s-table-cell-bg);
+      }
+    }
+
+    tr th.@{prefix}-column-sort {
+      --s-table-cell-bg: var(--s-color-bg-header-sort);
+      background-color: var(--s-table-cell-bg);
     }
 
     // 表头底边框：用绝对定位伪元素代替 th 的 border-bottom。
@@ -621,7 +628,6 @@
       opacity: 0;
       transition: opacity var(--s-duration-fast) var(--s-ease-out);
 
-      &:dir(rtl),
       [dir='rtl'] & {
         transform: translateX(-50%);
       }
@@ -836,7 +842,7 @@
       transition: none;
     }
 
-    .@{prefix}-row-expanded {
+    .@{prefix}-row-expanded:not(.@{prefix}-row-grouped) {
       .@{prefix}-cell {
         --s-table-cell-bg: var(--s-color-bg-row-expanded);
         background-color: var(--s-table-cell-bg);
@@ -889,10 +895,6 @@
         background-color: var(--s-color-bg-hover);
       }
 
-      &:focus-visible {
-        .s-focus-ring();
-      }
-
       &-expanded {
         color: var(--_s-primary-text);
 
@@ -912,31 +914,32 @@
       }
     }
 
-    // 树形展开触发器：带边框的 +/− 方块，图标始终居中且不旋转
+    // 树形展开触发器：与 Antdv Next 对齐的 17×17 圆角边框方块
     .@{prefix}-tree-expand-trigger {
       display: inline-flex;
       flex: 0 0 auto;
       align-items: center;
       justify-content: center;
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       padding: 0;
-      border: 1px solid var(--s-color-border-control);
+      border: 1px solid var(--s-color-border);
+      border-radius: var(--s-radius-md);
+      background-color: var(--s-color-bg-cell);
       box-sizing: border-box;
 
-      &:hover {
-        border-color: var(--_s-primary-text);
-        color: var(--_s-primary-text);
-        background-color: transparent;
-      }
-
+      &:hover,
       &.@{prefix}-expand-trigger-expanded {
         border-color: var(--_s-primary-text);
         color: var(--_s-primary-text);
+      }
 
-        svg {
-          transform: none;
-        }
+      &:hover {
+        background-color: var(--s-color-bg-cell);
+      }
+
+      &.@{prefix}-expand-trigger-expanded svg {
+        transform: none;
       }
     }
 
@@ -949,7 +952,6 @@
         transparent 5px
       );
 
-      &:dir(rtl),
       [dir='rtl'] & {
         background-image: linear-gradient(
           135deg,
@@ -962,13 +964,10 @@
     // 单元格框选高亮：整格浅主色填充（优先级高于行 hover / 斑马纹 / 选中行，低于编辑态）
     // 并通过 ::after 绘制外围连续 1px 主色实线；边缘变量使用 var(..., 0px) 内联回退。
     .@{prefix}-row .@{prefix}-cell.@{prefix}-cell-range-selected {
+      --_s-range-mix: var(--s-cell-range-opacity);
       --_s-range-bg: var(
         --s-color-bg-cell-range,
-        color-mix(
-          in srgb,
-          var(--s-primary-color) var(--s-cell-range-opacity),
-          var(--s-color-bg-cell)
-        )
+        color-mix(in srgb, var(--s-primary-color) var(--_s-range-mix), var(--s-color-bg-cell))
       );
       --s-table-cell-bg: var(--_s-range-bg);
       background-color: var(--s-table-cell-bg);
@@ -980,6 +979,17 @@
 
       &.@{prefix}-cell-range-focused {
         --s-table-cell-bg: var(--s-color-bg-cell-range-focused, var(--_s-range-bg));
+      }
+
+      // 多区间重叠层级底色（对齐 Surely Vue primary-1..4，仅覆写混合比例并随 --s-primary-color 动态求值）
+      &.@{prefix}-cell-range-selected-2 {
+        --_s-range-mix: var(--s-cell-range-overlap-2-opacity);
+      }
+      &.@{prefix}-cell-range-selected-3 {
+        --_s-range-mix: var(--s-cell-range-overlap-3-opacity);
+      }
+      &.@{prefix}-cell-range-selected-4 {
+        --_s-range-mix: var(--s-cell-range-overlap-4-opacity);
       }
 
       // 四条外围边缘绘制为连续 1px 主色实线（高特异性挂载于选中态，永不被覆写）。
@@ -1086,6 +1096,11 @@
       overflow-wrap: anywhere;
       // 同上：避免列显隐时右边框出现深色 → 灰色的过渡。
       .s-cell-state-transition();
+
+      &.@{prefix}-column-sort {
+        --s-table-cell-bg: var(--s-color-bg-cell-sort);
+        background-color: var(--s-table-cell-bg);
+      }
 
       &.s-table-cell-fixed-left,
       &.s-table-cell-fixed-right {
@@ -1324,7 +1339,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 0;
-    padding: 12px 0;
+    padding: 16px 0;
     // 分页器位于表格内部，需要自带表面色：暗色主题下若沿用页面背景，
     // 白色文字会落在浅色页面上而不可见（与单元格保持同一表面色）。
     background-color: var(--s-color-bg-cell);
@@ -1410,9 +1425,8 @@
       cursor: pointer;
       user-select: none;
 
-      // 键盘可达的排序标题：提供清晰的焦点指示（WCAG 2.4.7）
+      // 键盘可达的排序标题：焦点环统一由 index.less 汇总规则提供
       &:focus-visible {
-        .s-focus-ring();
         border-radius: var(--s-radius-sm);
       }
     }
@@ -1426,29 +1440,23 @@
     }
   }
 
-  // 排序图标
+  // 排序图标（与 Antdv Next 对齐：12px 上下三角，紧凑叠放）
   .s-table-column-sorter {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    margin-inline-start: 4px;
     border-radius: var(--s-radius-sm);
     line-height: 0;
     cursor: pointer;
     flex-shrink: 0;
     transition: background-color var(--s-duration-fast) var(--s-ease-out);
-
-    &:hover {
-      background-color: var(--s-color-bg-hover);
-    }
   }
 
   .s-table-column-sorter-inner {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
-    gap: 0;
     line-height: 1;
   }
 
@@ -1456,27 +1464,26 @@
   .s-table-column-sorter-down {
     display: inline-block;
     color: var(--s-color-sort-icon);
-    font-size: 13px;
-    opacity: 0.78;
+    font-size: 12px;
     line-height: 0;
-    margin: -2px 0;
     user-select: none;
-    transition:
-      color var(--s-duration-fast) var(--s-ease-out),
-      opacity var(--s-duration-fast) var(--s-ease-out);
+    transition: color var(--s-duration-fast) var(--s-ease-out);
+  }
+
+  .s-table-column-sorter-up + .s-table-column-sorter-down {
+    margin-top: -0.3em;
   }
 
   // hover 时仅提高未激活图标的可辨识度，避免覆盖已激活排序箭头的主色高亮。
-  .s-table-column-sorter:hover .s-table-column-sorter-up:not(.s-table-column-sorter-up-active),
-  .s-table-column-sorter:hover .s-table-column-sorter-down:not(.s-table-column-sorter-down-active) {
+  .s-table-column-has-sorters:hover .s-table-column-sorter-up:not(.s-table-column-sorter-up-active),
+  .s-table-column-has-sorters:hover
+    .s-table-column-sorter-down:not(.s-table-column-sorter-down-active) {
     color: var(--s-color-sort-icon-hover);
-    opacity: 1;
   }
 
   .s-table-column-sorter-up-active,
   .s-table-column-sorter-down-active {
     color: var(--_s-primary-text);
-    opacity: 1;
   }
 
   // 过滤 / 搜索触发器：视觉完全一致，与 Sort / HeaderMenu 统一为 22×22 紧凑命中区。
@@ -1488,7 +1495,9 @@
   }
 
   .s-table-filter-trigger,
-  .s-table-search-trigger {
+  .s-table-search-trigger,
+  .s-table-selection-dropdown-trigger,
+  .s-table-header-menu-trigger {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1512,19 +1521,20 @@
       background-color: var(--s-color-bg-hover);
     }
 
-    &:focus-visible {
-      .s-focus-ring();
-    }
-
-    // 已激活（存在过滤条件 / 搜索词）时保持主色高亮，hover 提供轻背景反馈。
+    // 已激活（存在过滤条件 / 搜索词）或打开态保持主色高亮。
     &-active,
-    &-active:hover {
+    &-active:hover,
+    &-open {
       color: var(--_s-primary-text);
     }
 
     &-active:hover {
       background-color: color-mix(in srgb, var(--_s-primary-text) 12%, transparent);
     }
+  }
+
+  .s-table-selection-dropdown-trigger {
+    width: 18px;
   }
 }
 

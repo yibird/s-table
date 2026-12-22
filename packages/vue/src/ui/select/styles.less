@@ -15,12 +15,6 @@
     border-radius: var(--s-radius-sm);
   }
 
-  &-middle .s-select-selector {
-    min-height: var(--s-control-height-md);
-    padding: 0 30px 0 11px;
-    font-size: 14px;
-  }
-
   &-large .s-select-selector {
     min-height: var(--s-control-height-lg);
     padding: 0 34px 0 15px;
@@ -38,6 +32,7 @@
     box-sizing: border-box;
     min-height: var(--s-control-height-md);
     padding: 0 30px 0 11px;
+    font-size: 14px;
     border: 1px solid var(--s-color-border-control);
     border-radius: var(--s-radius-md);
     background-color: var(--s-color-bg-cell);
@@ -48,11 +43,6 @@
 
     &:hover {
       border-color: var(--_s-primary-text);
-    }
-
-    // 键盘焦点指示（WCAG 2.4.7）
-    &:focus-visible {
-      .s-focus-ring();
     }
 
     .s-select-open & {
@@ -100,18 +90,19 @@
   }
 
   // ── 选择项展示 ──
-  .s-select-selection-item {
-    color: var(--s-color-text);
+  .s-select-selection-item,
+  .s-select-placeholder {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .s-select-selection-item {
+    color: var(--s-color-text);
+  }
+
   .s-select-placeholder {
     color: var(--_s-text-quaternary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   // ── 多选 ──
@@ -171,14 +162,7 @@
     line-height: 22px;
     color: var(--s-color-text);
 
-    &:hover {
-      background-color: var(--s-color-bg-hover);
-    }
-
-    &:focus-visible {
-      .s-focus-ring();
-    }
-
+    &:hover,
     &-active {
       background-color: var(--s-color-bg-hover);
     }

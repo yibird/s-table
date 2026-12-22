@@ -25,10 +25,6 @@
     &:hover {
       background-color: var(--s-color-bg-hover);
     }
-
-    &:focus-visible {
-      .s-focus-ring();
-    }
   }
 
   &-menu &-menu-item-selected {
@@ -68,50 +64,15 @@
   }
 }
 
-// 选择列下拉 & 表头通用菜单共用触发器（与排序 / 过滤 / 搜索统一 22×22 尺寸与色阶）
+// 选择列下拉 & 表头通用菜单容器（触发器样式已与排序 / 过滤 / 搜索合并到 table.less）
 .s-table-selection-dropdown,
 .s-table-header-menu {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-
-  &-trigger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    margin: 0;
-    border: none;
-    border-radius: var(--s-radius-sm);
-    background: transparent;
-    // 与过滤 / 搜索触发器共用功能图标色，保证表头所有入口的可见度一致。
-    color: var(--s-color-icon-action);
-    cursor: pointer;
-    transition:
-      color var(--s-duration-fast) var(--s-ease-out),
-      background-color var(--s-duration-fast) var(--s-ease-out);
-
-    &:hover {
-      color: var(--s-color-text);
-      background-color: var(--s-color-bg-hover);
-    }
-
-    &:focus-visible {
-      .s-focus-ring();
-    }
-
-    &-open {
-      color: var(--_s-primary-text);
-    }
-  }
 }
 
 .s-table-selection-dropdown-trigger {
-  // 箭头图标为 10px，18px 宽提供紧凑对称的 hover 胶囊，避免在 62px 选择列内贴近右边界。
-  width: 18px;
-
   svg {
     transition: transform var(--s-duration-fast) var(--s-ease-out);
   }
@@ -145,10 +106,6 @@
   &:active {
     background-color: var(--s-color-bg-active);
   }
-
-  &:focus-visible {
-    .s-focus-ring();
-  }
 }
 
 .s-table-header-menu-popup {
@@ -156,7 +113,8 @@
   padding: 4px;
 }
 
-.s-table-selection-dropdown-divider {
+.s-table-selection-dropdown-divider,
+.s-table-context-menu-divider {
   height: 1px;
   margin: 4px 0;
   background-color: var(--s-color-border-secondary);

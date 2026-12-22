@@ -42,144 +42,147 @@
     />
     <template v-if="hasVisibleColumns">
       <template v-for="item in renderItems" :key="item.slotKey">
-      <tr
-        :ref="item.ref"
-        :role="virtualApi?.enabled ? 'row' : undefined"
-        :draggable="
-          ctx.rowDragTrigger === 'row' && ctx.canRowDrag(item.index) !== false ? 'true' : undefined
-        "
-        @dragstart="handleRowDragStartEvent"
-        :data-index="item.dataIndex"
-        :data-row-index="item.index"
-        :data-row-id="item.row.id"
-        :data-row-key="item.publicRowKey"
-        v-bind="item.rowAttrs?.attrs"
-        :class="[item.rowClasses, item.rowAttrs?.class]"
-        :style="[item.rowAttrs?.style, item.rowStyle, item.pinnedStyle, item.virtualStyle]"
-      >
-        <td
-          v-if="item.flags & ROW_FLAG_GROUPED && $slots.groupRow"
-          :colspan="colSpan"
-          :role="virtualApi?.enabled ? 'cell' : undefined"
-          class="s-table-cell s-table-group-row-cell"
+        <tr
+          :ref="item.ref"
+          :role="virtualApi?.enabled ? 'row' : undefined"
+          :draggable="
+            ctx.rowDragTrigger === 'row' && ctx.canRowDrag(item.index) !== false
+              ? 'true'
+              : undefined
+          "
+          @dragstart="handleRowDragStartEvent"
+          :data-index="item.dataIndex"
+          :data-row-index="item.index"
+          :data-row-id="item.row.id"
+          :data-row-key="item.publicRowKey"
+          v-bind="item.rowAttrs?.attrs"
+          :class="[item.rowClasses, item.rowAttrs?.class]"
+          :style="[item.rowAttrs?.style, item.rowStyle, item.pinnedStyle, item.virtualStyle]"
         >
-          <slot name="groupRow" v-bind="getGroupRowContext(item.row)" />
-        </td>
-        <template v-else>
-          <template v-for="entry in getRenderedCells(item.row)" :key="entry.id">
-            <td
-              v-if="isColumnSpacer(entry)"
-              class="s-table-cell s-table-column-virtual-spacer"
-              :colspan="entry.colSpan"
-              :style="{ width: `${entry.width}px`, padding: 0, border: 0 }"
-              aria-hidden="true"
-            />
-            <td
-              v-else-if="!hasSpanning || !entry.getIsCovered()"
-              :role="virtualApi?.enabled ? 'cell' : undefined"
-              :class="[
-                's-table-cell',
-                getFixedClassName(entry.column.id),
-                cellRangeEnabled && !entry.getIsGrouped()
-                  ? getRangeClasses(entry, item)
-                  : undefined,
-                bodyCellClass,
-                getCustomCellAttrs(entry, item.index)?.class,
-                {
-                  's-table-group-cell': entry.getIsGrouped(),
-                  's-table-cell-editing':
-                    !entry.getIsGrouped() && isCellEditing(item.editMemoKey, entry.column.id),
-                  's-table-cell-dirty':
-                    !entry.getIsGrouped() &&
-                    Boolean(editingApi?.isCellDirty(entry.row.id, entry.column.id)),
-                  's-table-cell-ellipsis':
-                    !entry.getIsGrouped() && isEllipsisColumn(entry.column.id),
-                  's-table-cell-auto-height':
-                    !entry.getIsGrouped() && isAutoHeightColumn(entry.column.id),
-                  's-table-cell-last': entry.column.id === lastVisibleColumnId,
-                },
-              ]"
-              v-bind="getMergedCellAttrs(entry, item.index)"
-              :style="[
-                getFixedStyle(entry.column.id),
-                getAlignStyle(entry.column.id),
-                entry.getIsGrouped() ? undefined : getTreeIndentStyle(entry, item.row),
-                bodyCellStyle,
-                getCustomCellAttrs(entry, item.index)?.style,
-              ]"
-              :data-row-index="item.index"
-              :data-col-index="getColIndex(entry.column.id)"
-              :data-row-id="entry.row.id"
-              :data-column-id="entry.column.id"
-              :tabindex="ctx.keyboardNavigation ? -1 : undefined"
-            >
-              <span v-if="entry.getIsGrouped()" class="s-table-group-cell-inner">
-                <button
-                  type="button"
-                  :class="[
-                    's-table-expand-trigger',
-                    { 's-table-expand-trigger-expanded': item.flags & ROW_FLAG_EXPANDED },
-                  ]"
-                  :aria-label="locale.accessibility.expandTrigger"
-                  :aria-expanded="Boolean(item.flags & ROW_FLAG_EXPANDED)"
-                  @click.stop="item.row.toggleExpanded()"
-                >
-                  <ExpandIcon />
-                </button>
-                <span class="s-table-group-cell-value">
-                  <CachedCellContent :state="getCellRenderState(entry, item)" />
+          <td
+            v-if="item.flags & ROW_FLAG_GROUPED && $slots.groupRow"
+            :colspan="colSpan"
+            :role="virtualApi?.enabled ? 'cell' : undefined"
+            class="s-table-cell s-table-group-row-cell"
+          >
+            <slot name="groupRow" v-bind="getGroupRowContext(item.row)" />
+          </td>
+          <template v-else>
+            <template v-for="entry in getRenderedCells(item.row)" :key="entry.id">
+              <td
+                v-if="isColumnSpacer(entry)"
+                class="s-table-cell s-table-column-virtual-spacer"
+                :colspan="entry.colSpan"
+                :style="{ width: `${entry.width}px`, padding: 0, border: 0 }"
+                aria-hidden="true"
+              />
+              <td
+                v-else-if="!hasSpanning || !entry.getIsCovered()"
+                :role="virtualApi?.enabled ? 'cell' : undefined"
+                :class="[
+                  's-table-cell',
+                  getFixedClassName(entry.column.id),
+                  cellRangeEnabled && !entry.getIsGrouped()
+                    ? getRangeClasses(entry, item)
+                    : undefined,
+                  bodyCellClass,
+                  getCustomCellAttrs(entry, item.index)?.class,
+                  {
+                    's-table-group-cell': entry.getIsGrouped(),
+                    's-table-cell-editing':
+                      !entry.getIsGrouped() && isCellEditing(item.editMemoKey, entry.column.id),
+                    's-table-cell-dirty':
+                      !entry.getIsGrouped() &&
+                      Boolean(editingApi?.isCellDirty(entry.row.id, entry.column.id)),
+                    's-table-cell-ellipsis':
+                      !entry.getIsGrouped() && isEllipsisColumn(entry.column.id),
+                    's-table-cell-auto-height':
+                      !entry.getIsGrouped() && isAutoHeightColumn(entry.column.id),
+                    's-table-cell-last': entry.column.id === lastVisibleColumnId,
+                    's-table-column-sort': Boolean(entry.column.getIsSorted()),
+                  },
+                ]"
+                v-bind="getMergedCellAttrs(entry, item.index)"
+                :style="[
+                  getFixedStyle(entry.column.id),
+                  getAlignStyle(entry.column.id),
+                  entry.getIsGrouped() ? undefined : getTreeIndentStyle(entry, item.row),
+                  bodyCellStyle,
+                  getCustomCellAttrs(entry, item.index)?.style,
+                ]"
+                :data-row-index="item.index"
+                :data-col-index="getColIndex(entry.column.id)"
+                :data-row-id="entry.row.id"
+                :data-column-id="entry.column.id"
+                :tabindex="ctx.keyboardNavigation ? -1 : undefined"
+              >
+                <span v-if="entry.getIsGrouped()" class="s-table-group-cell-inner">
+                  <button
+                    type="button"
+                    :class="[
+                      's-table-expand-trigger',
+                      { 's-table-expand-trigger-expanded': item.flags & ROW_FLAG_EXPANDED },
+                    ]"
+                    :aria-label="locale.accessibility.expandTrigger"
+                    :aria-expanded="Boolean(item.flags & ROW_FLAG_EXPANDED)"
+                    @click.stop="item.row.toggleExpanded()"
+                  >
+                    <ExpandIcon />
+                  </button>
+                  <span class="s-table-group-cell-value">
+                    <CachedCellContent :state="getCellRenderState(entry, item)" />
+                  </span>
+                  <span class="s-table-group-cell-count">({{ getGroupLeafCount(item.row) }})</span>
                 </span>
-                <span class="s-table-group-cell-count">({{ getGroupLeafCount(item.row) }})</span>
-              </span>
-              <CellEditor
-                v-else-if="editingApi && isCellEditing(item.editMemoKey, entry.column.id)"
-                :record="editingApi.resolvePatchedRecord(entry.row.id, item.row.original)"
-                :row-key="item.publicRowKey"
-                :row-index="item.index"
-                :column-id="entry.column.id"
-                :raw-column="getRawColumn(entry.column.id)"
-                :editor-type="getEditorType(entry.column.id)"
-                :commit-on-blur="editingApi.commitOnBlur"
-                :get-draft-value="editingApi.getDraftValue"
-                :get-validation-error="editingApi.getValidationError"
-                :on-set-value="editingApi.onSetValue"
-                :on-commit="editingApi.onCommit"
-                :on-cancel="editingApi.onCancel"
-                :on-navigate-after-commit="editingApi.onNavigateAfterCommit"
-              >
-                <template v-if="$slots.cellEditor" #editor="scope">
-                  <slot name="cellEditor" v-bind="scope" />
-                </template>
-              </CellEditor>
-              <template
-                v-else-if="
-                  isPlainTextCell(entry.column.id) &&
-                  !entry.getIsAggregated?.() &&
-                  !entry.getIsPlaceholder?.()
-                "
-                >{{ formatPlainCellValue(getDisplayCellValue(entry)) }}</template
-              >
-              <CachedCellContent v-else :state="getCellRenderState(entry, item)" />
-            </td>
+                <CellEditor
+                  v-else-if="editingApi && isCellEditing(item.editMemoKey, entry.column.id)"
+                  :record="editingApi.resolvePatchedRecord(entry.row.id, item.row.original)"
+                  :row-key="item.publicRowKey"
+                  :row-index="item.index"
+                  :column-id="entry.column.id"
+                  :raw-column="getRawColumn(entry.column.id)"
+                  :editor-type="getEditorType(entry.column.id)"
+                  :commit-on-blur="editingApi.commitOnBlur"
+                  :get-draft-value="editingApi.getDraftValue"
+                  :get-validation-error="editingApi.getValidationError"
+                  :on-set-value="editingApi.onSetValue"
+                  :on-commit="editingApi.onCommit"
+                  :on-cancel="editingApi.onCancel"
+                  :on-navigate-after-commit="editingApi.onNavigateAfterCommit"
+                >
+                  <template v-if="$slots.cellEditor" #editor="scope">
+                    <slot name="cellEditor" v-bind="scope" />
+                  </template>
+                </CellEditor>
+                <template
+                  v-else-if="
+                    isPlainTextCell(entry.column.id) &&
+                    !entry.getIsAggregated?.() &&
+                    !entry.getIsPlaceholder?.()
+                  "
+                  >{{ formatPlainCellValue(getDisplayCellValue(entry)) }}</template
+                >
+                <CachedCellContent v-else :state="getCellRenderState(entry, item)" />
+              </td>
+            </template>
           </template>
-        </template>
-      </tr>
-      <tr
-        v-if="$slots.expandedRowRender && item.flags & ROW_FLAG_EXPANDED"
-        :ref="item.expandedRef"
-        :role="virtualApi?.enabled ? 'row' : undefined"
-        :class="['s-table-expanded-row', { 's-table-expanded-row-virtual': item.expandedStyle }]"
-        :style="item.expandedStyle"
-      >
-        <td :key="item.key" :colspan="colSpan" class="s-table-expanded-cell">
-          <slot
-            name="expandedRowRender"
-            :record="item.row.original"
-            :index="item.index"
-            :expanded="true"
-          />
-        </td>
-      </tr>
+        </tr>
+        <tr
+          v-if="$slots.expandedRowRender && item.flags & ROW_FLAG_EXPANDED"
+          :ref="item.expandedRef"
+          :role="virtualApi?.enabled ? 'row' : undefined"
+          :class="['s-table-expanded-row', { 's-table-expanded-row-virtual': item.expandedStyle }]"
+          :style="item.expandedStyle"
+        >
+          <td :key="item.key" :colspan="colSpan" class="s-table-expanded-cell">
+            <slot
+              name="expandedRowRender"
+              :record="item.row.original"
+              :index="item.index"
+              :expanded="true"
+            />
+          </td>
+        </tr>
       </template>
     </template>
     <Tooltip
@@ -283,6 +286,8 @@ const { getPinnedStyle, topPinnedHeight } = usePinnedRowMeasurements({
 
 const { getRangeClasses, getRowRangeMemoKey } = createCellRangePresentation<TData>({
   getCellRange: () => ctx.cellRange,
+  getCellSelectionRanges: () => ctx.cellSelectionRanges,
+  getColumnIndex: (columnId) => getColIndex(columnId),
   getCellRangeEnabled: () => ctx.cellRangeEnabled,
   getFocusedCell: () => ctx.getFocusedCell(),
 });

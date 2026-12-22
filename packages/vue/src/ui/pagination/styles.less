@@ -36,7 +36,8 @@
 
       &:hover {
         color: var(--_s-text-quaternary);
-        border-color: var(--s-color-border-control);
+        border-color: transparent;
+        background-color: transparent;
       }
     }
   }
@@ -56,28 +57,6 @@
     .s-pagination-quick-jumper-input {
       height: var(--s-control-height-sm);
       border-radius: var(--s-radius-sm);
-    }
-
-    .s-pagination-prev,
-    .s-pagination-next {
-      svg {
-        font-size: 12px;
-      }
-    }
-  }
-
-  &-middle {
-    .s-pagination-item {
-      min-width: var(--s-control-height-md);
-      height: var(--s-control-height-md);
-      line-height: 30px;
-    }
-
-    .s-pagination-prev,
-    .s-pagination-next {
-      svg {
-        font-size: 12px;
-      }
     }
   }
 
@@ -111,10 +90,11 @@
     justify-content: center;
     min-width: var(--s-control-height-md);
     height: var(--s-control-height-md);
+    line-height: 30px;
     padding: 0 6px;
-    border: 1px solid var(--s-color-border-control);
+    border: 1px solid transparent;
     border-radius: var(--s-radius-md);
-    background-color: var(--s-color-bg-cell);
+    background-color: transparent;
     cursor: pointer;
     transition:
       color var(--s-duration-fast) var(--s-ease-out),
@@ -127,35 +107,28 @@
     color: var(--s-color-text);
 
     &:hover {
-      color: var(--_s-primary-text);
-      border-color: var(--_s-primary-text);
-    }
-
-    // 键盘焦点指示（WCAG 2.4.7）：统一焦点环 token。
-    &:focus-visible {
-      .s-focus-ring();
+      background-color: var(--s-color-bg-hover);
     }
 
     &-active {
       color: var(--_s-primary-text);
       border-color: var(--_s-primary-text);
+      background-color: var(--s-color-bg-cell);
       font-weight: 600;
 
       &:hover {
-        color: var(--_s-primary-text);
-        border-color: var(--_s-primary-text);
+        background-color: var(--s-color-bg-cell);
       }
     }
 
     &-disabled {
       cursor: not-allowed;
       color: var(--_s-text-quaternary);
-      border-color: var(--s-color-border-control);
-      background-color: var(--s-color-bg-disabled);
+      border-color: transparent;
+      background-color: transparent;
 
       &:hover {
-        color: var(--_s-text-quaternary);
-        border-color: var(--s-color-border-control);
+        background-color: transparent;
       }
     }
   }
@@ -276,17 +249,6 @@
       height: var(--s-control-height-sm);
       line-height: 22px;
       font-size: 12px;
-    }
-  }
-}
-
-// ── 响应式适配：窄屏隐藏每页条数与快速跳转，保留核心翻页操作 ──
-@media (max-width: 576px) {
-  .s-pagination {
-    .s-pagination-size-changer,
-    .s-pagination-quick-jumper,
-    .s-pagination-total-text {
-      display: none;
     }
   }
 }

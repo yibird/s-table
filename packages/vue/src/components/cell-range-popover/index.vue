@@ -89,11 +89,13 @@ const measureSelectionRect = (): { rect: typeof EMPTY_RECT; hidden: boolean } =>
 
   const containerRect = container.getBoundingClientRect();
   if (containerRect.width > 0 && containerRect.height > 0) {
+    const stickyHeader = container.querySelector<HTMLElement>('thead.s-table-header-fixed');
+    const headerBottom = stickyHeader ? stickyHeader.getBoundingClientRect().bottom : 0;
     const left = Math.max(minLeft, containerRect.left);
     const right = Math.min(maxRight, containerRect.right);
-    const top = Math.max(minTop, containerRect.top);
+    const top = Math.max(minTop, containerRect.top, headerBottom);
     const bottom = Math.min(maxBottom, containerRect.bottom);
-    if (right < left || bottom < top) {
+    if (right <= left || bottom <= top) {
       return { rect: EMPTY_RECT, hidden: true };
     }
     return {

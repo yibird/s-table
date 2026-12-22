@@ -41,16 +41,13 @@
     text-align: start;
     white-space: nowrap;
 
-    &:hover {
+    &:hover,
+    &:focus-visible {
       background-color: var(--s-color-bg-hover);
     }
 
     &:active {
       background-color: var(--s-color-bg-active);
-    }
-
-    &:focus-visible {
-      .s-focus-ring();
     }
 
     &-danger {
@@ -84,23 +81,11 @@
     color: var(--s-color-text-tertiary);
   }
 
-  // 分隔线
-  &-divider {
-    height: 1px;
-    margin: 4px 0;
-    background-color: var(--s-color-border-secondary);
-  }
-
   // 分组标题
   &-group-title {
     padding: 5px 12px;
     font-size: 12px;
     line-height: 20px;
     color: var(--s-color-text-tertiary);
-  }
-
-  // 键盘导航聚焦的菜单项与 hover 态保持一致的可见反馈。
-  &-item:focus-visible {
-    background-color: var(--s-color-bg-hover);
   }
 }

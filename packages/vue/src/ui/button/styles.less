@@ -37,11 +37,6 @@
     border-color: var(--_s-primary-active);
   }
 
-  // 键盘焦点指示（WCAG 2.4.7）：统一焦点环 token。
-  &:focus-visible {
-    .s-focus-ring();
-  }
-
   // ── 尺寸 ──
   &-small {
     height: var(--s-control-height-sm);
@@ -116,11 +111,6 @@
   // ── Dashed ──
   &-dashed {
     border-style: dashed;
-
-    &:hover {
-      color: var(--_s-primary-text);
-      border-color: var(--_s-primary-text);
-    }
   }
 
   // ── Text ──
@@ -207,13 +197,6 @@
     background-color: var(--s-color-bg-disabled);
     border-color: var(--s-color-border-control);
     pointer-events: none;
-
-    &:hover,
-    &:active {
-      color: var(--_s-text-quaternary);
-      background-color: var(--s-color-bg-disabled);
-      border-color: var(--s-color-border-control);
-    }
   }
 
   // ── Loading ──
@@ -228,11 +211,7 @@
   }
 
   // ── 内部元素 ──
-  &-icon {
-    display: inline-flex;
-    align-items: center;
-  }
-
+  &-icon,
   &-content {
     display: inline-flex;
     align-items: center;

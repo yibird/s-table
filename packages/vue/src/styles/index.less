@@ -20,6 +20,41 @@
 @import './menu.less';
 @import './empty.less';
 @import './loading.less';
+// ==================== Checkbox / Radio 共享基础样式（置于导入前保持 cascade 顺序） ====================
+.s-checkbox-wrapper,
+.s-radio-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--s-color-text);
+  position: relative;
+  user-select: none;
+  border-radius: var(--s-radius-md);
+}
+
+.s-checkbox,
+.s-radio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.s-checkbox-input,
+.s-radio-input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+  z-index: 1;
+  margin: 0;
+}
+
 @import '../ui/button/styles.less';
 @import '../ui/checkbox/styles.less';
 @import '../ui/input/styles.less';
@@ -29,11 +64,42 @@
 @import '../ui/select/styles.less';
 @import '../ui/wave.less';
 
+// ==================== 分页窄屏适配（单处声明，避免组件与入口双份 @media） ====================
+@media (max-width: 576px) {
+  .s-pagination {
+    .s-pagination-size-changer,
+    .s-pagination-quick-jumper,
+    .s-pagination-total-text {
+      display: none;
+    }
+  }
+}
+
 // ==================== 细雅滚动条（合并选择器，避免 mixin 多处展开冗余） ====================
 .s-table-container,
 .s-table-filter-dropdown-menu,
 .s-select-dropdown {
   .s-thin-scrollbar();
+}
+
+// ==================== 标准焦点环（合并选择器，消除 13 处重复 outline 展开） ====================
+.s-table-filter-dropdown-menu-item:focus-visible,
+.s-table-selection-dropdown-trigger:focus-visible,
+.s-table-header-menu-trigger:focus-visible,
+.s-table-selection-dropdown-item:focus-visible,
+.s-table-context-menu-item:focus-visible,
+.s-table-body .s-table-expand-trigger:focus-visible,
+.s-table .s-table-cell-title-sortable:focus-visible,
+.s-table .s-table-filter-trigger:focus-visible,
+.s-table .s-table-search-trigger:focus-visible,
+.s-btn:focus-visible,
+.s-checkbox-wrapper .s-checkbox-input:focus-visible + .s-checkbox-inner,
+.s-radio-wrapper .s-radio-input:focus-visible + .s-radio-inner,
+.s-input-wrapper .s-input-clear:focus-visible,
+.s-pagination .s-pagination-item:focus-visible,
+.s-select .s-select-selector:focus-visible,
+.s-select-dropdown .s-select-item-option:focus-visible {
+  .s-focus-ring();
 }
 
 // ==================== 无障碍：尊重减少动效偏好 ====================
