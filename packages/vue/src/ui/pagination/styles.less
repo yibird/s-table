@@ -163,7 +163,8 @@
     border: none;
     cursor: pointer;
 
-    &:hover {
+    &:hover,
+    &:focus-visible {
       .s-pagination-jump-icon {
         visibility: hidden; // 隐藏但保留占位，防止布局抖动
       }
@@ -234,8 +235,7 @@
 
       &:focus {
         border-color: var(--_s-primary-text);
-        box-shadow: 0 0 0 var(--s-focus-ring-width)
-          color-mix(in srgb, var(--_s-primary-text) 14%, transparent);
+        box-shadow: var(--_s-focus-shadow);
       }
     }
   }

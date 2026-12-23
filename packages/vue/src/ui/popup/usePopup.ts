@@ -1,20 +1,67 @@
 import {
   computed,
+  inject,
   nextTick,
   onBeforeUnmount,
+  provide,
   shallowRef,
   watch,
+  type InjectionKey,
   type Ref,
   type ShallowRef,
 } from 'vue';
-import { autoUpdate, flip, offset, shift, useFloating, type Placement } from '@floating-ui/vue';
+import {
+  autoUpdate,
+  flip,
+  offset,
+  shift,
+  useFloating,
+  type Middleware,
+  type Placement,
+  type ReferenceElement,
+} from '@floating-ui/vue';
 import { useThemeVariables } from '../../theme/useThemeVariables';
 import { getOwnerDocument } from '../../utils';
 
 export const POPUP_FOCUSABLE_SELECTOR =
   'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** 统一菜单键盘导航（Escape 关闭与 ArrowUp/Down/Home/End 焦点循环）。 */
+export const navigateMenu = (
+  event: KeyboardEvent,
+  root: HTMLElement | null,
+  selector: string,
+  onEscape: () => void,
+  excludeRoot = false
+) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    onEscape();
+    return;
+  }
+  if (!root || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const items = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
+    (el) => !excludeRoot || el !== root
+  );
+  if (items.length === 0) return;
+  event.preventDefault();
+  const currentIndex = items.indexOf((root.ownerDocument.activeElement as HTMLElement) ?? null);
+  const nextIndex =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? items.length - 1
+        : event.key === 'ArrowDown'
+          ? (currentIndex + 1) % items.length
+          : (currentIndex - 1 + items.length) % items.length;
+  items[nextIndex]?.focus();
+};
+
 type ElementRef = Readonly<ShallowRef<HTMLElement | null>>;
+type OverlayChecker = (target: Node) => boolean;
+const PopupOverlayRegistryKey: InjectionKey<(check: OverlayChecker) => () => void> =
+  Symbol('STablePopupOverlay');
 
 export interface UsePopupOptions {
   /** 归还焦点目标；未提供时自动查找 referenceRef 内首个可聚焦控件。 */
@@ -35,7 +82,42 @@ export interface UsePopupOptions {
   menuItemSelector?: Readonly<Ref<string | undefined>>;
   /** 是否禁用弹层。 */
   disabled?: Readonly<Ref<boolean | undefined>>;
+  /** 追加的 floating-ui 中间件（如 size）。 */
+  extraMiddleware?: Middleware[];
+  /** 外部点击监听事件类型。 */
+  outsideEvent?: 'mousedown' | 'click';
+  /** 是否监听外部点击关闭（Tooltip 等非交互浮层设为 false）。 */
+  outsideClose?: boolean;
 }
+
+/** 统一 Floating UI 定位配置，复用 fixed/top-left 与默认避障中间件。 */
+export const useOverlayPosition = (
+  reference: Readonly<Ref<ReferenceElement | null>>,
+  floating: Readonly<Ref<HTMLElement | null>>,
+  options: {
+    open: Readonly<Ref<boolean>>;
+    placement?: Readonly<Ref<Placement>>;
+    offsetPx?: number | Readonly<Ref<number | undefined>>;
+    extraMiddleware?: Middleware[];
+  }
+) => {
+  const middleware = computed(() => [
+    offset(
+      typeof options.offsetPx === 'number' ? options.offsetPx : (options.offsetPx?.value ?? 4)
+    ),
+    flip(),
+    shift({ padding: 8 }),
+    ...(options.extraMiddleware ?? []),
+  ]);
+  return useFloating(reference, floating, {
+    open: options.open,
+    placement: options.placement ?? 'bottom-start',
+    strategy: 'fixed',
+    transform: false,
+    whileElementsMounted: autoUpdate,
+    middleware,
+  });
+};
 
 /**
  * 通用浮层弹窗逻辑：
@@ -70,20 +152,16 @@ export const usePopup = (
   });
 
   const resolvedPlacement = computed<Placement>(() => options.placement?.value ?? 'bottom-start');
-  const middleware = computed(() => [
-    offset(options.offsetPx?.value ?? 4),
-    flip(),
-    shift({ padding: 8 }),
-  ]);
-
-  const { floatingStyles: positionStyles, placement } = useFloating(referenceRef, floatingRef, {
-    open: isOpen,
-    placement: resolvedPlacement,
-    strategy: 'fixed',
-    transform: false,
-    whileElementsMounted: autoUpdate,
-    middleware,
-  });
+  const { floatingStyles: positionStyles, placement } = useOverlayPosition(
+    referenceRef,
+    floatingRef,
+    {
+      open: isOpen,
+      placement: resolvedPlacement,
+      offsetPx: options.offsetPx,
+      extraMiddleware: options.extraMiddleware,
+    }
+  );
 
   const { themeVariables } = useThemeVariables(referenceRef, isOpen);
   const floatingStyles = computed(() => ({
@@ -91,33 +169,56 @@ export const usePopup = (
     ...themeVariables.value,
   }));
 
+  // ── 嵌套浮层注册（避免点击 Teleport 子浮层如 Select 下拉时误关父级 Popup）──
+  const parentRegister = inject(PopupOverlayRegistryKey, undefined);
+  const childOverlays = new Set<OverlayChecker>();
+  provide(PopupOverlayRegistryKey, (check) => {
+    childOverlays.add(check);
+    const unregisterParent = parentRegister?.(check);
+    return () => {
+      childOverlays.delete(check);
+      unregisterParent?.();
+    };
+  });
+  const unregisterSelf = parentRegister?.((t) => Boolean(floatingRef.value?.contains(t)));
+
   // ── 外部点击关闭（仅打开时监听，零常驻全局监听器）──
+  const outsideEvent = options.outsideEvent ?? 'mousedown';
   let listenerDocument: Document | undefined;
   const handleClickOutside = (event: MouseEvent) => {
     const target = event.target as Node | null;
-    if (target && (referenceRef.value?.contains(target) || floatingRef.value?.contains(target))) {
-      return;
+    if (target) {
+      if (referenceRef.value?.contains(target) || floatingRef.value?.contains(target)) return;
+      for (const check of childOverlays) {
+        if (check(target)) return;
+      }
     }
     isOpen.value = false;
   };
   const removeOutsideListener = () => {
-    listenerDocument?.removeEventListener('mousedown', handleClickOutside, true);
+    listenerDocument?.removeEventListener(outsideEvent, handleClickOutside, true);
     listenerDocument = undefined;
   };
 
   watch(
     [isOpen, referenceRef],
     ([open, reference]) => {
-      const ownerDocument = open && reference ? getOwnerDocument(reference) : undefined;
+      const ownerDocument =
+        options.outsideClose !== false && open && reference
+          ? getOwnerDocument(reference)
+          : undefined;
       if (ownerDocument === listenerDocument) return;
       removeOutsideListener();
       if (!ownerDocument) return;
       listenerDocument = ownerDocument;
-      listenerDocument.addEventListener('mousedown', handleClickOutside, true);
+      listenerDocument.addEventListener(outsideEvent, handleClickOutside, true);
     },
     { immediate: true }
   );
-  onBeforeUnmount(removeOutsideListener);
+  onBeforeUnmount(() => {
+    removeOutsideListener();
+    unregisterSelf?.();
+  });
 
   // ── 焦点管理 ──
   let restoreAfterLeave = false;
@@ -168,34 +269,13 @@ export const usePopup = (
     resolveFocusTrigger()?.focus({ preventScroll: true });
   };
 
-  const handleMenuKeydown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-      return;
-    }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const root = floatingRef.value;
-    if (!root) return;
-    const items = Array.from(
-      root.querySelectorAll<HTMLElement>(
-        options.menuItemSelector?.value ?? POPUP_FOCUSABLE_SELECTOR
-      )
+  const handleMenuKeydown = (event: KeyboardEvent) =>
+    navigateMenu(
+      event,
+      floatingRef.value,
+      options.menuItemSelector?.value ?? POPUP_FOCUSABLE_SELECTOR,
+      () => close(true)
     );
-    if (items.length === 0) return;
-    event.preventDefault();
-    const currentIndex = items.indexOf((root.ownerDocument.activeElement as HTMLElement) ?? null);
-    const nextIndex =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? items.length - 1
-          : event.key === 'ArrowDown'
-            ? (currentIndex + 1) % items.length
-            : (currentIndex - 1 + items.length) % items.length;
-    items[nextIndex]?.focus();
-  };
 
   return {
     isOpen,

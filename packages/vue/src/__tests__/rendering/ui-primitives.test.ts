@@ -222,6 +222,21 @@ describe('Input', () => {
     expect(host!.querySelector('.demo-prefix')).not.toBeNull();
     expect(host!.querySelector('.demo-addon')).not.toBeNull();
   });
+
+  it('IME 组合输入期间按 Enter 不触发 pressEnter', () => {
+    const onPressEnter = vi.fn();
+    mount(() => h(Input, { modelValue: 'zhong', onPressEnter }));
+    const input = host!.querySelector<HTMLInputElement>('input')!;
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })
+    );
+    expect(onPressEnter).not.toHaveBeenCalled();
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: false, bubbles: true })
+    );
+    expect(onPressEnter).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('Resizer', () => {

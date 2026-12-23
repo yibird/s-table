@@ -45,14 +45,14 @@ export const useBodyTooltip = <TData extends RowData>(options: {
     if (tooltipOpen.value && cell === tooltipTarget.value) return;
     const columnId = cell.dataset.columnId!;
     const column = getColumnById(columnId);
-    if (!column?.tooltip || cell.scrollWidth <= cell.clientWidth + 1) {
+    const tooltip = column?.tooltip;
+    if (!tooltip || (tooltip === true && cell.scrollWidth <= cell.clientWidth + 1)) {
       hideTooltip();
       return;
     }
     const rowElement = cell.closest('tr');
     const rowIndex = Number(rowElement?.getAttribute('data-row-index') ?? 0);
     const row = findRowForTooltip(rowElement?.getAttribute('data-row-id') ?? undefined, rowIndex);
-    const tooltip = column.tooltip;
     tooltipContent.value =
       typeof tooltip === 'function'
         ? tooltip({ record: row?.original as TData, rowIndex, columnId })

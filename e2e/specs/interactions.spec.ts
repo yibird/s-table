@@ -164,7 +164,7 @@ test.describe('框选与右键菜单', () => {
     const middle = scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="name"]');
     const row2Outside = scope.locator('.s-table-row[data-row-key="2"] td[data-column-id="id"]');
     await middle.hover();
-    await expect(row2Outside).toHaveCSS('background-color', 'rgb(250, 250, 250)');
+    await expect(row2Outside).toHaveCSS('background-color', 'rgb(245, 245, 245)');
     await page.keyboard.down('Shift');
     const [startVisual, endVisual, middleHoveredVisual, selectedStartBox] = await Promise.all([
       start.evaluate((element) => {

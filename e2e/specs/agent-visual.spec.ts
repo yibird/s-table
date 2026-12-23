@@ -82,7 +82,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.mouse.move(0, 0);
     const before = await pinned.evaluate((element) => getComputedStyle(element).backgroundColor);
     await pinned.hover();
-    const hoverColor = theme === 'dark' ? 'rgb(29, 29, 29)' : 'rgb(250, 250, 250)';
+    const hoverColor = theme === 'dark' ? 'rgb(36, 36, 36)' : 'rgb(245, 245, 245)';
     await expect(pinned).toHaveCSS('background-color', hoverColor);
     expect(before).not.toBe(hoverColor);
     await expect(scope.locator('.s-table-row[data-row-key="2"]')).toHaveClass(

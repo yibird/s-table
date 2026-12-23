@@ -163,4 +163,34 @@ describe('ellipsis 与 Tooltip', () => {
     await nextTick();
     expect(document.querySelector('.s-table-tooltip')).toBeNull();
   });
+
+  it('显式 string / function tooltip 在内容未溢出时也会展示', async () => {
+    const mounted = mountSTable<Row>({
+      columns: [
+        { id: 'id', accessorKey: 'id', header: 'ID' },
+        { id: 'name', accessorKey: 'name', header: 'Name', tooltip: '静态提示' },
+        {
+          id: 'fn',
+          accessorFn: (row: Row) => row.name,
+          header: 'Fn',
+          tooltip: ({ record }: { record: Row }) => `详情:${record.id}`,
+        },
+      ],
+      dataSource: [{ id: 7, name: 'short' }],
+      rowKey: 'id',
+    } as never);
+    app = mounted.app;
+    host = mounted.host;
+    await nextTick();
+
+    const nameCell = host.querySelector<HTMLElement>('td[data-column-id="name"]')!;
+    nameCell.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    await nextTick();
+    expect(document.querySelector('.s-table-tooltip')?.textContent).toBe('静态提示');
+
+    const fnCell = host.querySelector<HTMLElement>('td[data-column-id="fn"]')!;
+    fnCell.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    await nextTick();
+    expect(document.querySelector('.s-table-tooltip')?.textContent).toBe('详情:7');
+  });
 });

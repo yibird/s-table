@@ -32,4 +32,6 @@ export interface SelectProps {
   mode?: SelectMode;
   /** 辅助技术读取的控件名称，默认回退到 placeholder。 */
   ariaLabel?: string;
+  /** 自定义浮层挂载容器（未提供时优先继承 STable 上下文，否则回退至 document.body）。 */
+  getPopupContainer?: (triggerNode: HTMLElement) => HTMLElement | null;
 }

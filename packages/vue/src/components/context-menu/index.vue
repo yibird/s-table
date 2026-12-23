@@ -21,9 +21,8 @@
 
 <script lang="ts" setup>
 import { computed, nextTick, useTemplateRef, watch } from 'vue';
-import { useFloating, offset, flip, shift, autoUpdate } from '@floating-ui/vue';
 import type { STableThemeVariables } from '../../theme/useThemeVariables';
-import { getOwnerDocument } from '../../utils/dom';
+import { navigateMenu, useOverlayPosition } from '../../ui/popup/usePopup';
 
 const props = withDefaults(
   defineProps<{
@@ -79,48 +78,21 @@ const virtualElement = computed(() => ({
   },
 }));
 
-const { floatingStyles } = useFloating(virtualElement, floatingRef, {
-  get open() {
-    return props.isOpen;
-  },
-  placement: 'right-start',
-  strategy: 'fixed',
-  // 使用 top/left 定位，把 transform 留给 scale-down 入场过渡。
-  transform: false,
-  whileElementsMounted: autoUpdate,
-  middleware: [offset(4), flip(), shift({ padding: 8 })],
+const { floatingStyles } = useOverlayPosition(virtualElement, floatingRef, {
+  open: computed(() => props.isOpen),
+  placement: computed(() => 'right-start' as const),
 });
 
-const getMenuItems = () =>
-  Array.from(
-    floatingRef.value?.querySelectorAll<HTMLElement>(
-      '[role^="menuitem"]:not([aria-disabled="true"]), button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
-    ) ?? []
-  ).filter((element) => element !== floatingRef.value);
+const MENU_ITEM_SELECTOR =
+  '[role^="menuitem"]:not([aria-disabled="true"]), button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
 
-const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    props.close();
-    return;
-  }
-  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-  const items = getMenuItems();
-  if (items.length === 0) return;
-  event.preventDefault();
-  const currentIndex = items.indexOf(
-    getOwnerDocument(floatingRef.value)?.activeElement as HTMLElement
+const getMenuItems = () =>
+  Array.from(floatingRef.value?.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR) ?? []).filter(
+    (element) => element !== floatingRef.value
   );
-  const nextIndex =
-    event.key === 'Home'
-      ? 0
-      : event.key === 'End'
-        ? items.length - 1
-        : event.key === 'ArrowDown'
-          ? (currentIndex + 1) % items.length
-          : (currentIndex - 1 + items.length) % items.length;
-  items[nextIndex]?.focus();
-};
+
+const handleKeydown = (event: KeyboardEvent) =>
+  navigateMenu(event, floatingRef.value, MENU_ITEM_SELECTOR, () => props.close(), true);
 
 watch(
   () => props.isOpen,

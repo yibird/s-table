@@ -130,7 +130,7 @@ const handleBlur = (event: FocusEvent) => {
 
 const handleKeydown = (event: KeyboardEvent) => {
   emit('keydown', event);
-  if (event.key === 'Enter') emit('pressEnter', event);
+  if (event.key === 'Enter' && !event.isComposing) emit('pressEnter', event);
 };
 
 /** 清空输入值、发出相关事件并重新聚焦。 */

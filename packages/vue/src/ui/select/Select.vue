@@ -1,6 +1,5 @@
 <template>
   <div
-    ref="selectRef"
     :class="[
       's-select',
       `s-select-${size}`,
@@ -26,8 +25,16 @@
       @keydown="handleTriggerKeydown"
       @mouseenter="isHovered = true"
       @mouseleave="isHovered = false"
+      @focus="isFocused = true"
+      @blur="isFocused = false"
     >
-      <span v-if="showClear" class="s-select-clear" aria-hidden="true" @click.stop="handleClear">
+      <span
+        v-if="showClear"
+        class="s-select-clear"
+        aria-hidden="true"
+        @mousedown.prevent
+        @click.stop="handleClear"
+      >
         <CloseCircleIcon />
       </span>
       <span class="s-select-arrow">
@@ -110,20 +117,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue';
-import {
-  useFloating,
-  offset,
-  flip,
-  shift,
-  size as floatingSize,
-  autoUpdate,
-} from '@floating-ui/vue';
+import { computed, inject, nextTick, ref, toRef, useId, watch } from 'vue';
+import { size as floatingSize } from '@floating-ui/vue';
 import { useComponentSize } from '../useComponentSize';
 import { showWave } from '../wave';
 import { ArrowDownIcon, CloseCircleIcon } from '../../components/icon';
-import { useThemeVariables } from '../../theme/useThemeVariables';
-import { getOwnerDocument } from '../../utils/dom';
+import { TablePresentationContextKey } from '../../context/table';
+import { usePopup } from '../popup/usePopup';
 import type { SelectOption, SelectProps, SelectValue } from './types';
 import './styles.less';
 
@@ -142,31 +142,25 @@ const emit = defineEmits<{
   change: [value: SelectValue];
 }>();
 
-const selectRef = ref<HTMLElement | null>(null);
 const triggerRef = ref<HTMLElement | null>(null);
 const dropdownRef = ref<HTMLElement | null>(null);
-const isOpen = ref(false);
 const isHovered = ref(false);
+const isFocused = ref(false);
 const activeIndex = ref(-1);
 const id = useId();
 const triggerId = `s-select-trigger-${id}`;
 const listboxId = `s-select-listbox-${id}`;
-const teleportTarget = computed(() => triggerRef.value?.ownerDocument.body ?? null);
+const tablePresentation = inject(TablePresentationContextKey, undefined);
 
 const size = useComponentSize(() => props.size);
 
-// ── floating-ui 定位 ──
-const { floatingStyles: positionStyles } = useFloating(triggerRef, dropdownRef, {
-  open: isOpen,
-  placement: 'bottom-start',
-  strategy: 'fixed',
-  // 使用 top/left 定位，把 transform 留给 Vue 过渡（scale-down）。
-  transform: false,
-  whileElementsMounted: autoUpdate,
-  middleware: [
-    offset(4),
-    flip(),
-    shift({ padding: 8 }),
+// ── 复用 usePopup：统一承载 floating-ui、主题继承、Teleport 容器、嵌套浮层注册与外部点击关闭 ──
+const { isOpen, floatingStyles, teleportTarget } = usePopup(triggerRef, dropdownRef, {
+  disabled: toRef(props, 'disabled'),
+  outsideEvent: 'click',
+  getContainer: (trigger) =>
+    props.getPopupContainer?.(trigger) ?? tablePresentation?.getPopupContainer(trigger) ?? null,
+  extraMiddleware: [
     floatingSize({
       apply({ rects, availableHeight, elements }) {
         Object.assign(elements.floating.style, {
@@ -178,11 +172,6 @@ const { floatingStyles: positionStyles } = useFloating(triggerRef, dropdownRef, 
     }),
   ],
 });
-const { themeVariables } = useThemeVariables(triggerRef, isOpen);
-const floatingStyles = computed(() => ({
-  ...positionStyles.value,
-  ...themeVariables.value,
-}));
 
 // ── 选择状态 ──
 const isMultiple = computed(() => props.mode === 'multiple');
@@ -213,7 +202,11 @@ const singleSelectedLabel = computed(() => {
 });
 
 const showClear = computed(
-  () => props.allowClear && !props.disabled && isHovered.value && selectedValues.value.length > 0
+  () =>
+    props.allowClear &&
+    !props.disabled &&
+    (isHovered.value || isFocused.value) &&
+    selectedValues.value.length > 0
 );
 
 /** 按选项值解析显示文本，缺失选项时回退为值本身。 */
@@ -369,31 +362,12 @@ const handleTriggerKeydown = (event: KeyboardEvent) => {
   }
 };
 
-// ── 点击外部关闭 ──
-// 仅在下拉打开时注册 document click 监听：避免每个 Select 实例（大表格里可能几十个列筛选）
-// 从挂载起就常驻全局监听器。
-/** 点击选择器外部时关闭下拉面板。 */
-const handleClickOutside = (event: MouseEvent) => {
-  const target = event.target as Node | null;
-  if (target && (selectRef.value?.contains(target) || dropdownRef.value?.contains(target))) return;
-  closeDropdown();
-};
-
-let listenerDocument: Document | undefined;
-
-const removeOutsideListener = () => {
-  listenerDocument?.removeEventListener('click', handleClickOutside, true);
-  listenerDocument = undefined;
-};
-
-watch([isOpen, triggerRef], ([open, trigger]) => {
-  const ownerDocument = open ? getOwnerDocument(trigger) : undefined;
-  if (ownerDocument === listenerDocument) return;
-  removeOutsideListener();
-  if (!ownerDocument) return;
-  listenerDocument = ownerDocument;
-  listenerDocument.addEventListener('click', handleClickOutside, true);
+watch(activeIndex, (idx) => {
+  if (!isOpen.value || idx < 0) return;
+  nextTick(() => {
+    dropdownRef.value?.ownerDocument
+      .getElementById(getOptionId(idx))
+      ?.scrollIntoView?.({ block: 'nearest' });
+  });
 });
-
-onUnmounted(removeOutsideListener);
 </script>

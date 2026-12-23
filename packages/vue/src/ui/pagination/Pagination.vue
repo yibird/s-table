@@ -253,10 +253,11 @@ const handleSizeChange = (newSize: string | number | (string | number)[]) => {
 
 /** 处理快速跳页输入，并在提交后清空输入框。 */
 const handleJump = (event: KeyboardEvent) => {
+  if (event.isComposing) return;
   const input = event.target as HTMLInputElement;
-  const page = parseInt(input.value, 10);
-  if (!isNaN(page)) {
-    goTo(page);
+  const trimmed = input.value.trim();
+  if (/^\d+$/.test(trimmed)) {
+    goTo(Number(trimmed));
   }
   input.value = '';
 };

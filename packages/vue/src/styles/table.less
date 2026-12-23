@@ -236,14 +236,6 @@
       }
     }
 
-    .@{prefix}-body {
-      tr:last-child:not(.@{prefix}-row-virtual):not(.@{prefix}-virtual-track) {
-        .@{prefix}-cell {
-          border-bottom: none;
-        }
-      }
-    }
-
     // bordered 模式下固定列通过独立槽位 --s-shadow-fixed-col 绘制内边框，
     // 与固定行槽位 --s-shadow-pinned-row 正交叠加，交叉处永不互相覆盖。
     .@{prefix}-cell-fixed-left {
@@ -277,11 +269,15 @@
     }
   }
 
-  // 存在汇总栏（Summary / ColumnFooter）时，隐藏非虚拟表体末行底边框，
-  // 由汇总栏顶部单条 --s-color-border 承担分隔，彻底消除 2px 双线叠加。
+  // bordered 模式及存在汇总栏（Summary / ColumnFooter）时隐藏非虚拟表体末行底边框，
+  // 避免与外框或汇总栏顶部 --s-color-border 叠成 2px 双线。
+  &.@{prefix}-bordered .@{prefix}-body,
   & table:has(> .@{prefix}-summary) > .@{prefix}-body {
-    tr:last-child:not(.@{prefix}-row-virtual):not(.@{prefix}-virtual-track) .@{prefix}-cell {
-      border-bottom: none;
+    tr:last-child:not(.@{prefix}-row-virtual, .@{prefix}-virtual-track) {
+      > .@{prefix}-cell,
+      > .@{prefix}-expanded-cell {
+        border-bottom: none;
+      }
     }
   }
 
@@ -656,7 +652,7 @@
         &::before {
           height: 100%;
           background-color: var(--_s-primary-text);
-          box-shadow: 0 0 0 2px color-mix(in srgb, var(--_s-primary-text) 14%, transparent);
+          box-shadow: var(--_s-focus-shadow);
         }
       }
 
@@ -1022,7 +1018,10 @@
     }
 
     .@{prefix}-row-selected
-      .@{prefix}-cell.@{prefix}-cell-range-selected:not(.@{prefix}-cell-editing) {
+      .@{prefix}-cell.@{prefix}-cell-range-selected:not(
+        .@{prefix}-cell-editing,
+        [class*='cell-range-selected-']
+      ) {
       --s-table-cell-bg: var(
         --s-color-bg-cell-range-active,
         color-mix(

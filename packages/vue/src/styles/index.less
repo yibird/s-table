@@ -76,9 +76,7 @@
 }
 
 // ==================== 细雅滚动条（合并选择器，避免 mixin 多处展开冗余） ====================
-.s-table-container,
-.s-table-filter-dropdown-menu,
-.s-select-dropdown {
+:is(.s-table-container, .s-table-filter-dropdown-menu, .s-select-dropdown) {
   .s-thin-scrollbar();
 }
 

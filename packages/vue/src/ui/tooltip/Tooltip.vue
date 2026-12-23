@@ -15,10 +15,9 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, useTemplateRef, type VNodeChild } from 'vue';
+import { computed, ref, useTemplateRef, type VNodeChild } from 'vue';
 import { RenderVNode } from '../render-vnode';
-import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue';
-import { useThemeVariables } from '../../theme/useThemeVariables';
+import { usePopup } from '../popup/usePopup';
 
 const props = withDefaults(
   defineProps<{
@@ -40,28 +39,17 @@ const props = withDefaults(
 );
 
 const floatingRef = useTemplateRef<HTMLElement>('floatingRef');
-const referenceRef = computed(() => props.reference);
-const openRef = computed(() => props.open && props.content !== undefined);
-const teleportTarget = computed<HTMLElement | null>(() => {
-  const reference = props.reference;
-  if (!reference) return null;
-  const container = props.getContainer?.(reference);
-  return container?.isConnected ? container : reference.ownerDocument.body;
-});
-
-const { floatingStyles: positionStyles } = useFloating(referenceRef, floatingRef, {
-  open: openRef,
-  placement: computed(() => props.placement),
-  strategy: 'fixed',
-  whileElementsMounted: autoUpdate,
-  middleware: [offset(6), flip(), shift({ padding: 8 })],
-});
-const { themeVariables } = useThemeVariables(referenceRef, openRef);
-
-const floatingStyles = computed(() => ({
-  ...positionStyles.value,
-  ...themeVariables.value,
-}));
+const { floatingStyles, teleportTarget } = usePopup(
+  computed(() => props.reference),
+  floatingRef,
+  {
+    open: computed(() => props.open && props.content !== undefined),
+    placement: computed(() => props.placement),
+    offsetPx: ref(6),
+    outsideClose: false,
+    getContainer: (reference) => props.getContainer?.(reference) ?? null,
+  }
+);
 </script>
 
 <style lang="less">

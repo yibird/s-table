@@ -19,7 +19,7 @@
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
-import { useFloating, offset as floatingOffset, flip, shift, autoUpdate } from '@floating-ui/vue';
+import { useOverlayPosition } from '../../ui/popup/usePopup';
 import type { STableThemeVariables } from '../../theme/useThemeVariables';
 import type { STableCellRangePopoverPlacement } from '../../types';
 
@@ -134,15 +134,10 @@ const virtualElement = computed(() => ({
   },
 }));
 
-const middleware = computed(() => [floatingOffset(props.offset), flip(), shift({ padding: 8 })]);
-
-const { floatingStyles, update } = useFloating(virtualElement, floatingRef, {
+const { floatingStyles, update } = useOverlayPosition(virtualElement, floatingRef, {
   open: visible,
   placement: computed(() => props.placement),
-  strategy: 'fixed',
-  transform: false,
-  whileElementsMounted: autoUpdate,
-  middleware,
+  offsetPx: computed(() => props.offset),
 });
 
 const syncViewportVisibility = () => {

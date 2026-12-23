@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { nextTick, type App } from 'vue';
 import { mountSTable } from '../helpers';
 import type { STableColumn } from '../../types';
@@ -80,5 +80,28 @@ describe('分页页码窗口', () => {
 
     await mountWithPages(50, { current: 2, showLessItems: true });
     expect(pagerSlots()).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('快速跳转拒绝非纯数字及 IME 组合回车', async () => {
+    const onChange = vi.fn();
+    await mountWithPages(100, { current: 1, showQuickJumper: true, onChange });
+    const input = host!.querySelector<HTMLInputElement>('.s-pagination-quick-jumper-input')!;
+
+    input.value = '2abc';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await nextTick();
+    expect(onChange).not.toHaveBeenCalled();
+
+    input.value = '3';
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })
+    );
+    await nextTick();
+    expect(onChange).not.toHaveBeenCalled();
+
+    input.value = ' 4 ';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await nextTick();
+    expect(onChange).toHaveBeenCalledWith(4, 10);
   });
 });

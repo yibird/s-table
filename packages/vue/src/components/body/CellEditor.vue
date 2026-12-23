@@ -45,7 +45,7 @@
 
 <script lang="ts" setup generic="TData extends RowData = RowData">
 import { computed, inject, nextTick, ref, useTemplateRef } from 'vue';
-import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue';
+import { useOverlayPosition } from '../../ui/popup/usePopup';
 import type { RowData } from '@tanstack/vue-table';
 import { TablePresentationContextKey } from '../../context/table';
 import type {
@@ -97,13 +97,7 @@ const teleportTarget = computed<HTMLElement | null>(() => {
   return root?.isConnected ? root : null;
 });
 
-const { floatingStyles } = useFloating(wrapperRef, errorRef, {
-  open: hasError,
-  placement: 'bottom-start',
-  strategy: 'fixed',
-  whileElementsMounted: autoUpdate,
-  middleware: [offset(4), flip(), shift({ padding: 8 })],
-});
+const { floatingStyles } = useOverlayPosition(wrapperRef, errorRef, { open: hasError });
 
 const setValue = (value: unknown) => props.onSetValue(props.columnId, value);
 const commit = () => props.onCommit();

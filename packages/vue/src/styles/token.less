@@ -32,7 +32,7 @@
   --s-color-bg-tooltip: #1f1f1f;
   --s-color-text-tooltip: rgba(255, 255, 255, 0.92);
   /// 行 hover 背景色
-  --s-color-bg-row-hover: #fafafa;
+  --s-color-bg-row-hover: #f5f5f5;
   /// 行选中背景色
   --s-color-bg-row-selected: #e6f4ff;
   /// 行选中 hover 背景色
@@ -91,7 +91,7 @@
   /// 反色文本（主色 / 错误色实心按钮）
   --s-color-text-inverse: #fff;
   /// 排序图标默认 / hover 色
-  --s-color-sort-icon: rgba(0, 0, 0, 0.2925);
+  --s-color-sort-icon: rgba(0, 0, 0, 0.45);
   --s-color-sort-icon-hover: #595959;
 
   // ==================== 焦点环 ====================
@@ -176,7 +176,7 @@
   --s-color-bg-elevated: #1f1f1f;
   --s-color-bg-tooltip: #2b2b2b;
   --s-color-text-tooltip: rgba(255, 255, 255, 0.92);
-  --s-color-bg-row-hover: #1d1d1d;
+  --s-color-bg-row-hover: #242424;
   --s-color-bg-row-selected: #15325b;
   --s-color-bg-row-selected-hover: #15417e;
   --s-color-bg-row-striped: #1d1d1d;
@@ -207,7 +207,7 @@
   --s-color-text-icon: #8c8c8c;
   // 暗色表头（#1d1d1d）上 #8c8c8c 已达 4.9:1，与浅色收敛到同一档即可。
   --s-color-icon-action: #8c8c8c;
-  --s-color-sort-icon: rgba(255, 255, 255, 0.2925);
+  --s-color-sort-icon: rgba(255, 255, 255, 0.45);
   --s-color-sort-icon-hover: #d9d9d9;
 
   --s-color-bg-hover: rgba(255, 255, 255, 0.08);
@@ -253,6 +253,8 @@
     color-mix(in srgb, var(--s-primary-color) var(--s-primary-active-mix), black)
   );
   --_s-text-quaternary: var(--s-color-text-quaternary, var(--s-color-text-tertiary));
+  --_s-focus-shadow: 0 0 0 var(--s-focus-ring-width)
+    color-mix(in srgb, var(--_s-primary-text) 14%, transparent);
 }
 
 :where([data-theme='dark'], .dark)
